@@ -12,6 +12,7 @@ html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-sy
 button{font:inherit;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--txt);cursor:pointer}
 button.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
 button.ng{color:var(--ng);border-color:var(--ng)}
+textarea{font:inherit;width:100%;border:1px solid var(--line);border-radius:10px;padding:8px}
 input,select{font:inherit;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%}
 header{position:sticky;top:0;z-index:20;background:#17324d;color:#fff;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
 .hrow{display:flex;align-items:center;gap:8px;justify-content:space-between}
@@ -20,7 +21,13 @@ header{position:sticky;top:0;z-index:20;background:#17324d;color:#fff;padding:8p
 nav{display:flex;gap:6px;margin-top:8px}
 nav button{flex:1;background:#2a4a68;border-color:#2a4a68;color:#fff}
 nav button.on{background:#fff;color:#17324d;font-weight:700}
-main{padding:12px;max-width:1200px;margin:0 auto}
+main{padding:12px;padding-bottom:96px;max-width:1200px;margin:0 auto}
+#fab{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:40;width:66px;height:66px;min-height:0;border-radius:33px;padding:0;background:#1a6fd4;border:0;color:#fff;font-size:30px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.35);display:none}
+#fab small{display:block;font-size:11px;margin-top:-2px}
+.qt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.qt3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.qt button.on,.qt3 button.on{background:#1a6fd4;color:#fff;border-color:#1a6fd4}
+.qok{background:#e6f6ee;color:#14633a;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-weight:700}
 .bar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .bar .t{font-weight:700;font-size:18px;flex:1;text-align:center;min-width:140px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
@@ -57,6 +64,19 @@ label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
 .row{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .empty{color:var(--sub);text-align:center;padding:24px}
 .cell.lv{background:#fde7c8;color:#7a4a00}
+nav{overflow-x:auto}
+nav button{padding:0 8px;font-size:15px;flex:1 0 auto;white-space:nowrap}
+td.rp{text-align:left;min-width:112px;vertical-align:top}
+td.rp label{display:flex;gap:6px;align-items:center;font-size:14px;margin:3px 0;color:var(--txt)}
+td.rp input{width:24px;min-height:24px;flex:none;padding:0}
+td.rp.late{background:#fdecef}td.rp.done{background:#e6f6ee}
+button.ap{flex:none;width:54px;min-height:46px;padding:0;background:#fff;color:var(--txt);border:2px solid #b8c2cc;font-weight:700;border-radius:10px}
+button.ap:disabled{opacity:.3}
+.sec{font-weight:700;font-size:15px;color:var(--sub);margin:14px 2px 6px;border-bottom:2px solid var(--line);padding-bottom:2px}
+button.chip{min-height:42px;font:inherit;font-size:16px;padding:0 12px;border-radius:10px}
+button.pl{background:#fff3d6;border-color:#e0a800;color:#7a4a00;font-weight:700}
+.stp{display:inline-block;background:#fff3d6;color:#8a5a00;border:1px solid #e0a800;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700}
+.stf{display:inline-block;background:#e6f6ee;color:#17734a;border:1px solid #9bd6b6;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700}
 .fx.ok{background:#e6f6ee;border-color:#9bd6b6}.fx.no{background:#fdecef;border-color:#f0b4be}.fx.mv{background:#fff6e0;border-color:#f0d58a}
 .sm th,.sm td{font-size:14px}.sm td.l{text-align:left;position:sticky;left:0;background:#f7f9fb;min-width:120px}.sm tfoot td{font-weight:700;background:#f7f9fb}
 .sm td.v{min-width:56px}.per{font-size:12px;color:var(--sub);font-weight:400}
@@ -73,6 +93,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
 </header>
 <main id="app"></main>
 <div id="modal"></div>
+<button id="fab" onclick="openQuick()" aria-label="かんたん登録">＋<small>登録</small></button>
 
 <script>/*QRLIB*/
 //---------------------------------------------------------------------
@@ -2377,7 +2398,16 @@ var qrcode = function() {
 <script>
 'use strict';
 const KEY='yoin_v1', OFF='_off', LEAVE='_leave';
-const siteActive=(s,d)=>!!s&&(!s.start||d>=s.start)&&(!s.end||d<=s.end);
+const holidaysOn=d=>(S.holidays||[]).filter(h=>h.start<=d&&d<=(h.end||h.start));
+/* 常駐（期間）と単発（施工日）は併用できる。期間内、または施工日に当たる日が対象。どちらも無ければ常時 */
+const hasP=s=>!!(s.start||s.end), hasD=s=>!!(s.dates&&s.dates.length);
+const siteDay=(s,d)=>{ if(!hasP(s)&&!hasD(s)) return true; return (hasP(s)&&(!s.start||d>=s.start)&&(!s.end||d<=s.end))||(hasD(s)&&s.dates.includes(d)); };
+const siteType=s=>hasP(s)&&hasD(s)?'常駐＋単発日':hasD(s)?'単発':hasP(s)?'常駐':'';
+const siteActive=(s,d)=>!!s&&!s.tentative&&(!s.doneAt||d<=s.doneAt)&&siteDay(s,d)&&!holidaysOn(d).some(h=>!h.site||h.site===s.id);
+/* 登録した休工日（夏季・冬季休暇など）が、その現場・その日にかかっているか。かかっていれば自動で「空け」扱い */
+const holidayFor=(sid,d)=>{ const s=(S.sites||[]).find(x=>x.id===sid); if(!s||s.tentative||s.used||(s.doneAt&&d>s.doneAt)||!siteDay(s,d)) return null; return holidaysOn(d).find(h=>!h.site||h.site===sid)||null; };
+const hLabel=h=>h.name+' '+md(h.start)+((h.end&&h.end!==h.start)?'〜'+md(h.end):'');
+const hTag=d=>{const n=holidaysOn(d).filter(h=>!h.site).map(h=>h.name);return n.length?`<br><span class="per" style="color:var(--ng)">${esc(n.join('・'))}</span>`:''};
 const COLORS=['#2f7fd1','#e0783a','#2e9e6b','#8b5fc7','#c9474f','#17a2b8','#a58a1c','#d9558f'];
 const WD=['日','月','火','水','木','金','土'];
 const $=s=>document.querySelector(s);
@@ -2448,27 +2478,37 @@ const safe=s=>s.replace(/[\\\/:*?"<>|]/g,'_');
 let st={msg:'',busy:false}, pushT=null; const seeded=new Set();
 function setSt(m){st.msg=m;renderHead()}
 function schedulePush(){ if(!S.dbx.on) return; clearTimeout(pushT); pushT=setTimeout(push,1500); setSt('未送信の変更あり'); }
+/* 現場一覧（sites.json）は1次も2次も編集できる。新しい更新日時のほうを採用する */
+const sitesSig=()=>JSON.stringify([S.sites,S.holidays||[]]);
+function stampSites(){ if(S.sitesSig===undefined&&!isPrime()) return; const g=sitesSig(); if(g!==S.sitesSig){ S.sitesSig=g; S.sitesUpdated=Date.now(); } }
+function adoptSites(r){ if(r&&r.sites&&(r.updated||0)>(S.sitesUpdated||0)){ S.sites=r.sites; S.holidays=r.holidays||[]; S.sitesUpdated=r.updated; S.sitesSig=sitesSig(); return true; } return false; }
+async function putSites(path){
+  const r=await D.download(path+'/sites.json');
+  if(adoptSites(r)) return;
+  if(S.sitesSig===undefined) return;
+  if(!r||(r.updated||0)<(S.sitesUpdated||0)) await D.upload(path+'/sites.json',{sites:S.sites,holidays:S.holidays||[],updated:S.sitesUpdated||0});
+}
 async function push(){
   if(!S.dbx.on||!S.role) return;
   try{
-    setSt('送信中…');
-    if(isPrime()){ for(const f of (await D.list(S.folder)).filter(e=>e['.tag']==='folder')) await D.upload(f.path_display+'/sites.json',{sites:S.sites,updated:Date.now()}); }
-    else await D.upload(S.folder+'/data.json',{company:S.role,...me()});
+    setSt('送信中…'); stampSites();
+    if(isPrime()){ for(const f of (await D.list(S.folder)).filter(e=>e['.tag']==='folder')) await putSites(f.path_display); }
+    else{ await putSites(S.folder); await D.upload(S.folder+'/data.json',{company:S.role,...me()}); }
     setSt('送信済 '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}));
   }catch(e){ setSt('⚠ '+e.message); }
 }
 async function pull(){
   if(!S.dbx.on) return;
   try{
-    setSt('更新中…');
+    setSt('更新中…'); stampSites();
     if(isPrime()){
       for(const f of (await D.list(S.folder)).filter(e=>e['.tag']==='folder')){
-        if(!seeded.has(f.path_display)){ await D.upload(f.path_display+'/sites.json',{sites:S.sites,updated:Date.now()}); seeded.add(f.path_display); }
+        await putSites(f.path_display);
         const d=await D.download(f.path_display+'/data.json'); if(!d||!d.company) continue;
         const {company,...rest}=d; S.companies[company]=rest;
       }
     }else{
-      const s=await D.download(S.folder+'/sites.json'); if(s&&s.sites) S.sites=s.sites;
+      adoptSites(await D.download(S.folder+'/sites.json'));
       const d=await D.download(S.folder+'/data.json');
       if(d&&(d.updated||0)>(me().updated||0)){ const {company,...rest}=d; S.companies[S.role]=rest; }
     }
@@ -2487,23 +2527,24 @@ function renderHead(){
   $('#who').textContent=S.role?(isPrime()?'1次（自社）として表示':S.role+' として入力'):'立場が未設定です';
 }
 function renderNav(){
-  const t=isPrime()?[['day','日別'],['week','週間'],['sum','集計'],['set','設定']]:[['input','配置入力'],['day','日別'],['week','週間'],['sum','集計'],['set','設定']];
+  const t=isPrime()?[['day','日別'],['week','週間'],['sum','集計'],['rep','日報・売上'],['sites','現場一覧'],['set','設定']]:[['plan','日入力'],['input','週の表'],['day','日別'],['week','週間'],['sum','集計'],['rep','日報・売上'],['sites','現場一覧'],['set','設定']];
   $('#nav').innerHTML=t.map(([k,l])=>`<button class="${S.view===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
 }
 function render(){
   renderHead();
   if(!S.role&&S.view!=='set') S.view='set';
-  if(isPrime()&&S.view==='input') S.view='day';
+  if(isPrime()&&(S.view==='input'||S.view==='plan')) S.view='day';
   renderNav();
-  $('#app').innerHTML=({input:vInput,day:vDay,week:vWeek,sum:vSum,set:vSet})[S.view]();
-  if(S.view==='set') drawQR();
+  $('#app').innerHTML=({plan:vPlan,input:vInput,day:vDay,week:vWeek,sum:vSum,rep:vRep,sites:vSites,set:vSet})[S.view]();
+  if(S.view==='set'){ drawQR(); drawDemoQR(); }
+  $('#fab').style.display=S.role?'block':'none';
 }
 
 /* ---------- 配置入力 (協力会社) ---------- */
 function vInput(){
   const c=me(), days=[...Array(7)].map((_,i)=>addDays(S.week,i)), td=today();
   if(!S.sites.length) return '<div class="warn">現場が未登録です。「設定」で現場を追加してください（1次から共有される場合は「更新」を押してください）。</div>';
-  const head=days.map((d,i)=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})<br><button class="cp" onclick="copyPrev('${d}')">前日と同じ</button></th>`}).join('');
+  const head=days.map((d,i)=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})${hTag(d)}<br>${stTag(d)}<br><button class="cp" onclick="copyPrev('${d}')">前日と同じ</button></th>`}).join('');
   const orgs=[...new Set(c.workers.map(x=>x.org).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
   const fo=S.fo||'', q=S.q||'';
   return `<div class="bar"><button onclick="shiftWeek(-7)">◀ 前週</button><div class="t">${md(days[0])} 〜 ${md(days[6])}</div><button onclick="S.week=monday(today());render()">今週</button><button onclick="shiftWeek(7)">次週 ▶</button></div>
@@ -2514,48 +2555,108 @@ function vInput(){
 }
 function drawGrid(){
   const days=[...Array(7)].map((_,i)=>addDays(S.week,i)), td=today();
-  const head=days.map(d=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})<br><button class="cp" onclick="copyPrev('${d}')">前日と同じ</button></th>`}).join('');
+  const head=days.map(d=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})${hTag(d)}<br>${stTag(d)}<br><button class="cp" onclick="copyPrev('${d}')">前日と同じ</button></th>`}).join('');
   $('#gw').innerHTML=gridHtml(days,head);
 }
-const aSite=a=>a&&typeof a==='object'?a.s:a;
-const cnt=l=>l.reduce((t,i)=>t+(i.n||1),0);
+const aSite=a=>a&&typeof a==='object'?(a.s||a.a||a.p):a;
+/* 配置の値：現場ID（全日）／OFF／LEAVE／{s,n}（人数枠）／{a,p}（午前・午後）／{s,mv:true}（移動日） */
+function parts(v){
+  if(!v||v===OFF||v===LEAVE) return [];
+  if(typeof v==='string') return [{sid:v,w:1}];
+  if(v.a||v.p) return [v.a&&{sid:v.a,w:.5,tag:'午前'},v.p&&{sid:v.p,w:.5,tag:'午後'}].filter(Boolean);
+  if(v.mv) return [{sid:v.s,w:0,tag:'移動',mv:true}];
+  return [{sid:v.s,w:v.n||1}];
+}
+const inSite=(v,sid)=>parts(v).some(p=>p.sid===sid);
+const nv=i=>i.n===undefined?1:i.n;
+const cnt=l=>l.reduce((t,i)=>t+nv(i),0);
+const cntTxt=l=>{const m=l.filter(i=>i.mv).length;return cnt(l)+'名'+(m?`（移動${m}）`:'');};
+function describe(v){
+  if(v===OFF) return '休み'; if(v===LEAVE) return '年休';
+  const nm=id=>(site(id)||{name:'他現場'}).name;
+  if(v&&typeof v==='object'){ if(v.a||v.p) return [v.a?'午前'+nm(v.a):'',v.p?'午後'+nm(v.p):''].filter(Boolean).join('／'); if(v.mv) return '移動→'+nm(v.s); return nm(v.s); }
+  return v?nm(v):'';
+}
+/* 午前(a)・午後(p)の枠ごとの現場。全日は両方が同じ現場。片方だけ（{a}または{p}）も持てる */
+const slot=(v,k)=>!v||v===OFF||v===LEAVE?'':typeof v==='string'?v:(v[k]||'');
+const pack=(am,pm)=>am&&pm?(am===pm?am:{a:am,p:pm}):am?{a:am}:pm?{p:pm}:undefined;
+function dropSite(v,sid){
+  if(v&&typeof v==='object'&&!v.a&&!v.p) return aSite(v)===sid?undefined:v;
+  const am=slot(v,'a'), pm=slot(v,'p'); return pack(am===sid?'':am, pm===sid?'':pm);
+}
+/* その現場に初めて入る作業員（この日より前に、その現場への配置が一度もない）に「新規」を付ける */
+function isNewAt(c,wid,sid,d){
+  for(const dt in c.assign){ if(dt>=d) continue; const v=c.assign[dt][wid]; if(v&&parts(v).some(p=>p.sid===sid&&!p.mv)) return false; }
+  return true;
+}
+const NEWM='<small style="background:#e53935;color:#fff;border-radius:6px;padding:1px 6px;font-weight:700;margin-left:4px">新規</small>';
+const newMark=(c,w,sid,d)=>c&&sid&&w&&!w.grp&&isNewAt(c,w.id,sid,d)?NEWM:'';
+/* 空けの日に配置するには、その現場の備考が必須 */
+function akeOk(sid,d){
+  if(!isAke(sid,d)) return true;
+  if((((me().notes||{})[d]||{})[sid]||'').trim()) return true;
+  alert('この現場は「空け」になっています。空けの日に作業員を配置する場合は、その現場カードの備考欄に理由を記入してください。');
+  if(typeof closeM==='function') closeM();
+  if(S.view!=='plan'||S.date!==d){ S.date=d; go('plan'); }
+  setTimeout(()=>{ const e=document.getElementById('nt_'+sid); if(e){ e.scrollIntoView({block:'center'}); e.focus(); } },60);
+  return false;
+}
 function gridHtml(days,head){
   const c=me(), fo=S.fo||'', q=(S.q||'').trim().toLowerCase();
   const list=c.workers.map((w,i)=>[w,i]).filter(([w])=>{
     if(fo==='__self'&&w.org) return false; if(fo&&fo!=='__self'&&w.org!==fo) return false;
-    return !q||[w.name,w.org,w.trade].join(' ').toLowerCase().includes(q);
+    return qMatch(w,S.q);
   }).sort((a,b)=>(a[0].org||'').localeCompare(b[0].org||'','ja')||a[1]-b[1]).map(x=>x[0]);
   const rows=list.map(w=>`<tr><td class="nm"><button onclick="${w.grp?'editGroup':'editWorker'}('${w.id}')">${esc(w.name)}<span class="tr">${w.grp?'人数のみ':esc([w.org,w.trade].filter(Boolean).join('・'))}</span></button></td>`+days.map(d=>{
     const a=(c.assign[d]||{})[w.id], sid=aSite(a), s=site(sid);
     const cls=a===OFF?'cell off':a===LEAVE?'cell lv':s?'cell set':'cell';
     const st=s?`style="background:${siteColor(s.id)}"`:'';
-    const label=a===OFF?'休み':a===LEAVE?'年休':s?esc(s.name)+(w.grp?` ×${a.n||1}`:''):a?'(削除済)':'＋';
+    const split=a&&typeof a==='object'&&(a.a||a.p), mvv=a&&typeof a==='object'&&a.mv;
+    const label=a===OFF?'休み':a===LEAVE?'年休':split?'午前'+(a.a?esc((site(a.a)||{name:'?'}).name):'—')+'<br>午後'+(a.p?esc((site(a.p)||{name:'?'}).name):'—'):mvv?'移動→'+esc(s?s.name:'?'):s?esc(s.name)+(w.grp?` ×${a.n||1}`:''):a?'(削除済)':'＋';
     return `<td><button class="${cls}" ${st} onclick="pick('${w.id}','${d}')">${label}</button></td>`}).join('')+'</tr>').join('');
   return `<table><thead><tr><th class="nm">職人</th>${head}</tr></thead><tbody>${rows||`<tr><td colspan="8" class="empty">${c.workers.length?'該当する職人がいません':'職人が未登録です'}</td></tr>`}</tbody></table>`;
 }
 function shiftWeek(n){ S.week=addDays(S.week,n); save(); render(); }
 function pick(wid,date){
   const w=me().workers.find(x=>x.id===wid), cur=(me().assign[date]||{})[wid];
+  const avail=S.sites.filter(s=>siteActive(s,date)||inSite(cur,s.id)||isAke(s.id,date));
   const gr=w.grp?`<label>人数</label><div class="row"><button onclick="$('#gn').value=Math.max(1,+$('#gn').value-1)">－</button><input id="gn" type="number" inputmode="numeric" min="1" style="text-align:center" value="${cur&&cur.n||1}"><button onclick="$('#gn').value=+$('#gn').value+1">＋</button></div><label>現場</label>`:'';
   modal(`<h4>${esc(w.name)}　${md(date)}(${WD[parse(date).getDay()]})</h4>${gr}<div class="opts">`+
-    S.sites.filter(s=>siteActive(s,date)||aSite(cur)===s.id).map(s=>`<button style="background:${siteColor(s.id)}" onclick="setA('${wid}','${date}','${s.id}')">${esc(s.name)}</button>`).join('')+
+    avail.map(s=>`<button style="background:${siteColor(s.id)}" onclick="setA('${wid}','${date}','${s.id}')">${esc(s.name)}</button>`).join('')+
     `<button style="background:#777" onclick="setA('${wid}','${date}','${OFF}')">休み</button>
      <button style="background:#d98a00" onclick="setA('${wid}','${date}','${LEAVE}')">年休</button>
      <button style="background:#fff;color:var(--ng);border:1px solid var(--ng)" onclick="setA('${wid}','${date}',null)">クリア</button></div>
+     ${w.grp||!avail.length?'':`<label>移動日（行き先の現場を選ぶ。人数には数えず「移動」と表示）</label>
+     <div class="opts">${avail.map(s=>`<button style="background:#fff;color:var(--txt);border:2px solid ${siteColor(s.id)}" onclick="setA('${wid}','${date}','mv:${s.id}')">移動→${esc(s.name)}</button>`).join('')}</div>
+     <label>午前・午後で現場を分ける（各現場に0.5人で数える）</label>
+     <div class="row"><select id="sa"><option value="">午前の現場</option>${avail.map(s=>`<option value="${s.id}" ${cur&&cur.a===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select><select id="sp"><option value="">午後の現場</option>${avail.map(s=>`<option value="${s.id}" ${cur&&cur.p===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select><button class="pri" onclick="setSplit('${wid}','${date}')">決定</button></div>`}
      <div class="row" style="margin-top:12px"><button style="flex:1" onclick="closeM()">閉じる</button></div>`);
 }
+function setSplit(wid,date){
+  const a=$('#sa').value, p=$('#sp').value;
+  if(!a||!p) return alert('午前と午後の現場を、両方選んでください');
+  if(a===p) return alert('午前と午後が同じ現場です。その場合は、現場のボタンで全日にしてください');
+  if(!akeOk(a,date)||!akeOk(p,date)) return;
+  const c=me(); c.assign[date]=c.assign[date]||{}; c.assign[date][wid]={a,p};
+  markChange(date); touch(); closeM(); render();
+}
 function setA(wid,date,v){
+  const tg=v===null||v===OFF||v===LEAVE?'':(typeof v==='string'&&v.startsWith('mv:')?v.slice(3):v);
+  if(tg&&!akeOk(tg,date)) return;
   const c=me(); c.assign[date]=c.assign[date]||{};
   const w=c.workers.find(x=>x.id===wid);
   if(v===null) delete c.assign[date][wid];
+  else if(typeof v==='string'&&v.startsWith('mv:')) c.assign[date][wid]={s:v.slice(3),mv:true};
   else if(w.grp&&v!==OFF&&v!==LEAVE) c.assign[date][wid]={s:v,n:Math.max(1,parseInt($('#gn').value)||1)};
   else c.assign[date][wid]=v;
+  markChange(date);
   touch(); closeM(); render();
 }
 function copyPrev(date){
   const c=me(), prev=addDays(date,-1), src=c.assign[prev]||{};
   c.assign[date]=c.assign[date]||{};
-  let n=0; c.workers.forEach(w=>{ if(src[w.id]&&!c.assign[date][w.id]){c.assign[date][w.id]=typeof src[w.id]==='object'?{...src[w.id]}:src[w.id];n++} });
+  let n=0; c.workers.forEach(w=>{ const pp=parts(src[w.id]); if(pp.some(p=>p.mv||!siteActive(site(p.sid),date)||isAke(p.sid,date))) return; if(src[w.id]&&!c.assign[date][w.id]){c.assign[date][w.id]=typeof src[w.id]==='object'?{...src[w.id]}:src[w.id];n++} });
+  const pn=(c.notes||{})[prev]||{}; Object.keys(pn).forEach(k=>{ c.notes=c.notes||{}; c.notes[date]=c.notes[date]||{}; if(!c.notes[date][k]){ c.notes[date][k]=pn[k]; n++; } });
   if(!n) return alert('コピーできる配置がありません（前日が未入力、または入力済み）');
   touch(); render();
 }
@@ -2591,6 +2692,7 @@ function saveGroup(id){
 function saveWorker(id){
   const name=$('#wn').value.trim(); if(!name) return alert('氏名を入力してください');
   const c=me(), trade=$('#wt').value.trim(), org=$('#wo').value.trim(), lt=parseFloat($('#wl').value)||0;
+  if(c.workers.some(w=>w.id!==id&&!w.grp&&w.name===name&&(w.org||'')===org)&&!confirm('同じ名前の人がすでにいます。同じ苗字の人は「鈴木(達)」のように名の1文字目を付けると区別できます。このまま登録しますか？')) return;
   if(id){const w=c.workers.find(x=>x.id===id);w.name=name;w.trade=trade;w.org=org;w.leaveTotal=lt}else c.workers.push({id:uid(),name,trade,org,leaveTotal:lt});
   touch(); closeM(); render();
 }
@@ -2607,10 +2709,10 @@ function editFixed(sid){
    <div class="row" style="margin-top:12px"><button class="pri" style="flex:1" onclick="saveFixed('${sid}',false)">保存</button><button class="pri" style="flex:1" onclick="saveFixed('${sid}',true)">保存して今週の平日に配置</button></div>
    <div class="row"><button style="flex:1" onclick="editFixed()">戻る</button></div>`);
 }
-function fixFilter(){ const q=$('#fq').value.trim().toLowerCase(); document.querySelectorAll('#fl .fr').forEach(e=>e.style.display=!q||e.dataset.t.includes(q)?'flex':'none'); }
+function fixFilter(){ const t=$('#fq').value.toLowerCase().split(/[\s,、，　]+/).filter(Boolean); document.querySelectorAll('#fl .fr').forEach(e=>e.style.display=!t.length||t.some(x=>e.dataset.t.includes(x))?'flex':'none'); }
 function saveFixed(sid,apply){
   const c=me(); c.fixed=c.fixed||{}; c.fixed[sid]=[...document.querySelectorAll('#fl input:checked')].map(i=>i.value);
-  if(apply) for(let i=0;i<5;i++){ const d=addDays(S.week,i); if(!siteActive(site(sid),d)) continue; c.assign[d]=c.assign[d]||{}; c.fixed[sid].forEach(wid=>{ if(!c.assign[d][wid]) c.assign[d][wid]=sid; }); }
+  if(apply) for(let i=0;i<5;i++){ const d=addDays(S.week,i); if(!siteActive(site(sid),d)||isAke(sid,d)) continue; c.assign[d]=c.assign[d]||{}; c.fixed[sid].forEach(wid=>{ if(!c.assign[d][wid]) c.assign[d][wid]=sid; }); }
   touch(); closeM(); render();
 }
 function fixedHtml(sid,d){
@@ -2618,7 +2720,7 @@ function fixedHtml(sid,d){
   Object.values(S.companies).forEach(c=>(c.fixed&&c.fixed[sid]||[]).forEach(wid=>{
     const w=c.workers.find(x=>x.id===wid); if(!w) return;
     const a=(c.assign[d]||{})[wid], as=aSite(a); let st,cls;
-    if(as===sid){st='配置済';cls='ok'} else if(a===OFF){st='休み';cls='no'} else if(a===LEAVE){st='年休';cls='no'}
+    const pp=parts(a).find(x=>x.sid===sid); if(pp){st=pp.mv?'移動':pp.tag||'配置済';cls=pp.mv?'mv':'ok'} else if(a===OFF){st='休み';cls='no'} else if(a===LEAVE){st='年休';cls='no'}
     else if(as&&site(as)){st='→'+site(as).name;cls='mv'} else {st='未配置';cls='no'}
     out.push(`<span class="chip fx ${cls}">${esc(w.name)}<small>${esc(st)}</small></span>`);
   }));
@@ -2629,49 +2731,559 @@ function delWorker(id){
   const c=me(); c.workers=c.workers.filter(w=>w.id!==id); touch(); closeM(); render();
 }
 
+/* ---------- 日入力（現場ごとに誰を入れるか） ---------- */
+function markChange(d){ const c=me(); if((c.status||{})[d]==='fixed'){ c.chg=c.chg||{}; c.chg[d]=Date.now(); } }
+function toggleStatus(d){
+  const c=me(); c.status=c.status||{};
+  if(c.status[d]==='fixed'&&!(c.chg||{})[d]) c.status[d]='plan'; else { c.status[d]='fixed'; if(c.chg) delete c.chg[d]; }
+  touch(); render();
+}
+function stTag(d){
+  let fixed=0, plan=0, chg=0;
+  Object.values(S.companies).forEach(c=>{
+    if(!Object.values(c.assign[d]||{}).some(v=>parts(v).some(p=>site(p.sid)))) return;
+    if((c.status||{})[d]==='fixed'){ fixed++; if((c.chg||{})[d]) chg++; } else plan++;
+  });
+  return chg?'<span class="stp">確定後に変更あり</span>':plan?'<span class="stp">予定</span>':fixed?'<span class="stf">確定</span>':'';
+}
+function dayInfo(date){
+  const c=me(), a=c.assign[date]||{}, by={}, un=[], off=[], lv=[];
+  c.workers.forEach(w=>{
+    const v=a[w.id];
+    if(v===OFF) off.push({w,n:1}); else if(v===LEAVE) lv.push({w,n:1});
+    else { const ps=parts(v).filter(p=>site(p.sid));
+      if(ps.length){ ps.forEach(p=>(by[p.sid]=by[p.sid]||[]).push({w,n:p.w,tag:p.tag||'',mv:!!p.mv}));
+        const tot=ps.reduce((t,p)=>t+p.w,0); if(!w.grp&&tot<1&&!ps.some(p=>p.mv)) un.push({w,n:1-tot,tag:ps[0].tag==='午前'?'午後が未配置':'午前が未配置'}); }
+      else if(!w.grp) un.push({w,n:1}); }
+  });
+  return {by,un,off,lv};
+}
+function planBody(){
+  const d=S.date, c=me(), {by,un,off,lv}=dayInfo(d);
+  const chip=(it,sid)=>`<button class="chip" onclick="pick('${it.w.id}','${d}')">${esc(it.w.name)}${typeof sid==='string'&&!it.mv?newMark(c,it.w,sid,d):''}${it.w.grp?' '+it.n+'名':''}${it.tag?`<small style="color:#b26a00;font-weight:700">${it.tag}</small>`:''}${!it.w.grp&&it.w.org?`<small>${esc(it.w.org)}</small>`:''}</button>`;
+  const list=(title,l,extra='')=>l.length?`<div class="card"><h3><span>${title}</span><span class="cnt" ${extra}>${cnt(l)}名</span></h3><div class="chips">${l.map(chip).join('')}</div></div>`:'';
+  const sites=S.sites.filter(s=>(!s.used&&siteActive(s,d))||by[s.id]||isAke(s.id,d)).sort(kindSort);
+  const cards=sites.map((s,i)=>{const l=by[s.id]||[];const fx=((c.fixed||{})[s.id]||[]).filter(id=>c.workers.some(w=>w.id===id)).length;const nt=(((c.notes||{})[d]||{})[s.id])||'';const ak=isAke(s.id,d);return `${secHd(sites,i)}<div class="card" style="border-left:6px solid ${siteColor(s.id)};${ak?'background:#f1f3f5':''}"><h3><span>${esc(s.name)}</span><span class="cnt">${cntTxt(l)}</span></h3>${s.memo?`<div class="co" style="margin:-4px 0 6px">${esc(s.memo)}</div>`:''}
+    <label style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:16px;margin:0 0 8px"><input type="checkbox" style="width:26px;min-height:26px;flex:none" ${ak?'checked':''} ${holidayFor(s.id,d)?'disabled':''} onchange="setAke('${s.id}','${d}',this.checked)">空け（${esc(akeInfo(s,d))}）</label>
+    ${ak&&!l.length?'<div class="co" style="font-weight:700">空け（配置0名）</div>':`<div class="chips">${l.map(i=>chip(i,s.id)).join('')||'<span class="co">まだ配置がありません</span>'}</div>`}
+    ${ak&&l.length&&!nt.trim()?'<div class="warn" style="margin:6px 0 0">空けの日に配置しているため、備考の記入が必要です。</div>':''}    <input type="text" id="nt_${s.id}" style="margin-top:8px;${ak&&l.length&&!nt.trim()?'border-color:var(--ng)':''}" placeholder="${ak?'📝 備考（空けの日に配置する場合は必須）':'📝 備考（例：型枠作成、搬入あり）'}" value="${esc(nt)}" oninput="setNote('${s.id}','${d}',this.value)" onchange="noteDone('${s.id}','${d}')">
+    <div class="row" style="margin-top:10px"><button class="pri" style="flex:1" onclick="openPicker('${s.id}')">＋ 作業員を追加</button></div>
+    <div class="row" style="margin-bottom:0"><button style="flex:1" onclick="placeFixed('${s.id}')">${fx?`固定メンバーを配置（${fx}名）`:'固定メンバーを配置'}</button><button onclick="editFixed('${s.id}')">${fx?'固定メンバー編集':'固定メンバー設定'}</button></div></div>`}).join('');
+  return `${sites.length?cards:'<div class="warn">この日に選べる現場がありません。「設定」で現場を登録してください。</div>'}
+  ${list('休み',off)}${list('年休',lv,'style="background:#fde7c8;color:#7a4a00"')}
+  ${list('未配置の作業員（タップで現場を選ぶ）',un,'style="background:#fdecef;color:var(--ng)"')||'<div class="card"><h3><span>未配置の作業員</span><span class="cnt">0名</span></h3><div class="co">全員配置済みです</div></div>'}
+  ${tentPlan()}`;
+}
+function tentPlan(){
+  const l=S.sites.filter(s=>s.tentative); if(!l.length) return '';
+  return `<div class="card"><h3><span>予定の現場（日付未定）</span><span class="cnt">${l.length}件</span></h3><div class="co" style="margin-bottom:6px">タップすると、日付などを決めて現場にできます。</div><div class="chips">${l.map(s=>`<button class="chip" onclick="openQuick('site','${s.id}')">${esc(s.name)}${s.memo?`<small>${esc(s.memo)}</small>`:''}</button>`).join('')}</div></div>`;
+}
+function vPlan(){
+  const d=S.date, c=me(), wd=parse(d).getDay(), fixed=(c.status||{})[d]==='fixed', chg=(c.chg||{})[d];
+  return `<div class="bar"><button onclick="S.date=addDays(S.date,-1);save();render()">◀</button><div class="t">${d.replace(/-/g,'/')}(${WD[wd]})</div><button onclick="S.date=today();save();render()">今日</button><button onclick="S.date=addDays(S.date,1);save();render()">▶</button></div>
+  <div class="bar"><button class="${fixed&&!chg?'pri':'pl'}" style="flex:1" onclick="toggleStatus('${d}')">${fixed?(chg?'確定（確定後に変更あり）→もう一度確定する':'✔ 確定済み（タップで予定に戻す）'):'予定（タップで確定にする）'}</button>
+   <button onclick="copyPrev('${d}')">前日をコピー</button></div>
+  ${holidaysOn(d).length?`<div class="warn">休工日：${holidaysOn(d).map(h=>esc(h.name)+'（'+(h.site?esc((site(h.site)||{name:'削除済'}).name):'全現場')+'）').join('、')}</div>`:''}
+  <div id="pc">${planBody()}</div>`;
+}
+/* k: 'f'=全日, 'a'=午前, 'p'=午後。現場sidに、その枠を入れる／外す */
+function chkSlot(id,k,sid){
+  const c=me(), d=S.date, ap=sid; c.assign[d]=c.assign[d]||{}; const a=c.assign[d], v=a[id];
+  const w=c.workers.find(x=>x.id===id), nm=x=>(site(x)||{name:'他現場'}).name;
+  const mvv=!!(v&&typeof v==='object'&&v.mv), redraw=()=>{ $('#pc').innerHTML=planBody(); };
+  let am=mvv?'':slot(v,'a'), pm=mvv?'':slot(v,'p');
+  const on=k==='f'?!(am===ap&&pm===ap):k==='a'?am!==ap:pm!==ap;
+  if(on&&!akeOk(ap,d)){ redraw(); return; }
+  if(on){
+    let why='';
+    if(v===LEAVE) why='年休が登録されています';
+    else if(v===OFF) why='休みが登録されています';
+    else if(mvv) why='「移動→'+nm(v.s)+'」が登録されています';
+    else {
+      const oa=(k==='f'||k==='a')&&!!am&&am!==ap&&!!site(am), op=(k==='f'||k==='p')&&!!pm&&pm!==ap&&!!site(pm), cs=[];
+      if(oa&&op&&am===pm) cs.push(nm(am)); else { if(oa) cs.push('午前'+nm(am)); if(op) cs.push('午後'+nm(pm)); }
+      if(cs.length) why='「'+cs.join('・')+'」に配置されています';
+    }
+    if(why&&!confirm(w.name+'は'+why+'。\nこの現場に配置しなおしますか？')){ redraw(); return; }
+  }
+  if(k==='f'||k==='a'){ if(on) am=ap; else if(am===ap) am=''; }
+  if(k==='f'||k==='p'){ if(on) pm=ap; else if(pm===ap) pm=''; }
+  const nv=pack(am,pm); if(nv===undefined) delete a[id]; else a[id]=nv;
+  markChange(d); touch(); redraw();
+}
+let PK={sid:'',q:'',org:'',sel:new Set(),init:new Set()};
+function openPicker(sid){
+  const c=me(), a=c.assign[S.date]||{};
+  const cur=c.workers.filter(w=>!w.grp&&a[w.id]===sid).map(w=>w.id);
+  PK={sid,q:'',org:'',sel:new Set(cur),init:new Set(cur)};
+  const orgs=[...new Set(c.workers.map(w=>w.org).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'ja'));
+  modal(`<h4>${esc(site(sid).name)}　${md(S.date)} に入れる人</h4>
+   <div class="row"><input id="pq" type="search" placeholder="🔍 苗字・会社名（複数可：大野 田中 佐々木）" oninput="PK.q=this.value;pkList()"><select id="po" style="max-width:46%" onchange="PK.org=this.value;pkList()"><option value="">所属：すべて</option><option value="__self">自社</option>${orgs.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>
+   <div class="row"><button onclick="pkFixed()">固定メンバーを選択</button><button onclick="pkAll()">表示中をすべて選択</button></div>
+   <div id="pkl" style="max-height:38vh;overflow:auto"></div>
+   <div style="border-top:1px solid var(--line);margin-top:8px"><label>氏名が決まっていないとき：会社名と人数だけで追加</label>
+   <div class="row"><input id="pgo" list="pgl" placeholder="会社名"><datalist id="pgl">${orgs.map(o=>`<option value="${esc(o)}">`).join('')}</datalist><input id="pgn" type="number" inputmode="numeric" min="1" value="1" style="max-width:84px"><button onclick="pkGroup()">人数で追加</button></div></div>
+   <div class="row" style="margin-top:10px"><button class="pri" style="flex:1" onclick="commitPicker()">決定（<span id="pkn">0</span>名を選択中）</button><button onclick="closeM()">閉じる</button></div>`);
+  pkList();
+}
+/* 検索：「大野　田中　佐々木」のように空白や読点で区切って複数入力すると、どれかに当てはまる人をまとめて表示する */
+const qMatch=(w,q)=>{ const t=(q||'').toLowerCase().split(/[\s,、，　]+/).filter(Boolean); if(!t.length) return true; const hay=[w.name,w.org,w.trade].join(' ').toLowerCase(); return t.some(x=>hay.includes(x)); };
+function pkVisible(){
+  return me().workers.filter(w=>!w.grp&&(!PK.org||(PK.org==='__self'?!w.org:w.org===PK.org))&&qMatch(w,PK.q))
+    .sort((x,y)=>(x.org||'').localeCompare(y.org||'','ja'));
+}
+function pkAll(){
+  const a=me().assign[S.date]||{}; let n=0, skip=0;
+  pkVisible().forEach(w=>{ const v=a[w.id]; if(v===OFF||v===LEAVE||pkBusy(v)){ skip++; return; } PK.sel.add(w.id); n++; });
+  pkList(); if(skip) alert('他の現場・休み・年休が入っている'+skip+'名は選ばずに残しました（名前の横のチェックで個別に選べます）');
+}
+function pkList(){
+  const c=me(), a=c.assign[S.date]||{};
+  const ws=pkVisible();
+  $('#pkl').innerHTML=ws.map(w=>{
+    const v=a[w.id], ng=false; let tag='';
+    if(v===LEAVE) tag='<small style="color:var(--ng)">年休</small>'; else if(v===OFF) tag='<small style="color:var(--ng)">休み</small>';
+    else if(pkBusy(v)) tag=`<small style="color:#b26a00">${esc(describe(v))}</small>`;
+    return `<label style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:17px;padding:10px 0;margin:0;border-bottom:1px solid var(--line)"><input type="checkbox" style="width:28px;min-height:28px;flex:none" ${PK.sel.has(w.id)?'checked':''} ${ng?'disabled':''} onchange="pkTog('${w.id}',this.checked)"><span style="flex:1">${esc(w.name)}${newMark(c,w,PK.sid,S.date)} <small style="color:var(--sub)">${esc(w.org||'')}</small>${tag?`<div>${tag}</div>`:''}</span><span style="display:flex;gap:6px;flex:none">${pkAP(w.id,'a',slot(v,'a')===PK.sid)}${pkAP(w.id,'p',slot(v,'p')===PK.sid)}</span></label>`;
+  }).join('')||'<div class="co" style="padding:10px">該当する作業員がいません</div>';
+  $('#pkn').textContent=PK.sel.size;
+}
+/* 選択画面の AM／PM：押すとすぐ、その現場の午前／午後に入れる（外す）。他の現場に入っていれば確認が出る */
+const pkAP=(id,k,on)=>`<button type="button" class="ap${on?' on':''}" style="${on?`background:${siteColor(PK.sid)};border-color:${siteColor(PK.sid)};color:#fff`:''}" onclick="event.preventDefault();pkSlot('${id}','${k}')">${k==='a'?'AM':'PM'}</button>`;
+function pkSlot(id,k){ chkSlot(id,k,PK.sid); if($('#pkl')){ const c=me(); PK.sel.delete(id); PK.init.delete(id); pkList(); } }
+/* 他の現場の枠を持っている（午前・午後どちらかが他現場、または移動）作業員は、この現場には入れない */
+function pkBusy(v){
+  if(!v||v===OFF||v===LEAVE) return false;
+  if(typeof v==='object'&&v.mv) return true;
+  const am=slot(v,'a'), pm=slot(v,'p'); return (!!am&&am!==PK.sid&&!!site(am))||(!!pm&&pm!==PK.sid&&!!site(pm));
+}
+function pkTog(id,on){
+  if(on){
+    const c=me(), v=(c.assign[S.date]||{})[id], w=c.workers.find(x=>x.id===id);
+    const why=v===LEAVE?'年休が登録されています':v===OFF?'休みが登録されています':pkBusy(v)?'「'+describe(v)+'」に配置されています':'';
+    if(why&&!confirm(w.name+'は'+why+'。\nこの現場に配置しなおしますか？')){ pkList(); return; }
+    PK.sel.add(id);
+  } else PK.sel.delete(id); $('#pkn').textContent=PK.sel.size; }
+function pkFixed(){
+  const c=me(), a=c.assign[S.date]||{}; let n=0;
+  ((c.fixed||{})[PK.sid]||[]).forEach(id=>{ if(a[id]!==OFF&&a[id]!==LEAVE&&!pkBusy(a[id])&&c.workers.some(w=>w.id===id)){ PK.sel.add(id); n++; } });
+  if(!n) alert('この現場の固定メンバーが未設定です（「週の表」の「現場の固定メンバー」で設定できます）');
+  pkList();
+}
+const isAke=(sid,d)=>!!(((me().ake||{})[d]||{})[sid])||!!holidayFor(sid,d);
+const akeAny=(sid,d)=>!!holidayFor(sid,d)||Object.values(S.companies).some(c=>!!(((c.ake||{})[d]||{})[sid]));
+/* 空けの表示：休工日の登録があればその名称と期間、なければ従来の文言 */
+const akeInfo=(s,d)=>{ const h=holidayFor(s.id,d); return h?hLabel(h):(s.kind==='work'?'この日は作業なし':'この日は施工なし'); };
+function setAke(sid,d,on){
+  const c=me(); c.ake=c.ake||{}; c.ake[d]=c.ake[d]||{}; const a=c.assign[d]||{};
+  if(on){
+    const ids=Object.keys(a).filter(id=>inSite(a[id],sid));
+    if(ids.length&&!confirm('この現場に配置されている'+ids.length+'名を外して、配置を0名にし、空けにします。よろしいですか？\n（空けの日に配置が必要な場合は、備考に理由を書けば配置できます）')){ return render(); }
+    ids.forEach(id=>{ const nv=dropSite(a[id],sid); if(nv===undefined) delete a[id]; else a[id]=nv; }); c.ake[d][sid]=true;
+  }else delete c.ake[d][sid];
+  markChange(d); touch(); render();
+}
+const kindSort=(a,b)=>(a.kind==='work')-(b.kind==='work');
+const secHd=(l,i)=>l[i].kind==='work'&&(i===0||l[i-1].kind!=='work')?'<div class="sec">その他作業</div>':'';
+function setNote(sid,d,v){
+  const c=me(); c.notes=c.notes||{}; c.notes[d]=c.notes[d]||{};
+  v=v.trim(); if(v) c.notes[d][sid]=v; else delete c.notes[d][sid];
+  markChange(d); touch();
+}
+function noteDone(sid,d){
+  const c=me(), has=Object.values(c.assign[d]||{}).some(v=>inSite(v,sid));
+  if(isAke(sid,d)&&has&&!((((c.notes||{})[d]||{})[sid])||'').trim()) alert('空けの日に配置があるため、備考の記入が必要です。');
+  const e=$('#pc'); if(e) e.innerHTML=planBody();
+}
+function noteHtml(sid,d){
+  const out=[];
+  Object.entries(S.companies).forEach(([co,c])=>{ const n=((c.notes||{})[d]||{})[sid]; if(n) out.push(`📝 ${esc(n)}`); });
+  return out.length?`<div class="co" style="color:var(--txt);font-size:15px">${out.join('<br>')}</div>`:'';
+}
+function setKind(id,v){ const s=site(id); if(!s) return; if(v) s.kind=v; else delete s.kind; save(); schedulePush(); render(); }
+function placeFixed(sid){
+  const c=me(), d=S.date, fx=((c.fixed||{})[sid]||[]).filter(id=>c.workers.some(w=>w.id===id));
+  if(!fx.length) return editFixed(sid);
+  if(!akeOk(sid,d)) return;
+  c.assign[d]=c.assign[d]||{}; const a=c.assign[d]; let add=0, off=[], other=[];
+  fx.forEach(id=>{
+    const w=c.workers.find(x=>x.id===id), v=a[id];
+    if(inSite(v,sid)) return;
+    if(v===OFF||v===LEAVE){ off.push(w.name); return; }
+    if(v){ other.push(w.name+'（'+describe(v)+'）'); return; }
+    a[id]=sid; add++;
+  });
+  if(add){ markChange(d); touch(); }
+  render();
+  const m=[]; if(add) m.push(add+'名を配置しました'); if(!add&&!off.length&&!other.length) m.push('固定メンバーはすでに全員配置されています');
+  if(off.length) m.push('休み・年休のため入れなかった：'+off.join('、'));
+  if(other.length) m.push('他の現場に配置済みのため入れなかった：'+other.join('、')+'\n（移す場合は、いまの現場のチェックを外してから配置してください）');
+  alert(m.join('\n'));
+}
+function applySel(){
+  const c=me(), d=S.date; c.assign[d]=c.assign[d]||{}; const a=c.assign[d];
+  PK.sel.forEach(id=>{ if(!PK.init.has(id)) a[id]=PK.sid; });
+  PK.init.forEach(id=>{ if(!PK.sel.has(id)) delete a[id]; });
+}
+const pkAdds=()=>[...PK.sel].some(id=>!PK.init.has(id));
+function commitPicker(){ if(pkAdds()&&!akeOk(PK.sid,S.date)) return; applySel(); markChange(S.date); touch(); closeM(); render(); }
+function pkGroup(){
+  const org=$('#pgo').value.trim(), n=Math.max(1,parseInt($('#pgn').value)||1);
+  if(!org) return alert('会社名を入力してください');
+  if(!akeOk(PK.sid,S.date)) return;
+  applySel(); const c=me(), a=c.assign[S.date];
+  let g=c.workers.find(w=>w.grp&&w.name===org&&(!a[w.id]||aSite(a[w.id])===PK.sid));
+  if(!g){ g={id:uid(),name:org,org,grp:true}; c.workers.push(g); }
+  a[g.id]={s:PK.sid,n}; markChange(S.date); touch(); closeM(); render();
+}
+
 /* ---------- 日別 ---------- */
 function dayData(date){
-  const by={}, off=[], un=[], lv=[];
+  const by={}, off=[], un=[], lv=[], ake={};
+  Object.values(S.companies).forEach(c=>Object.keys(((c.ake||{})[date])||{}).forEach(k=>ake[k]=true));
+  S.sites.forEach(s=>{ if(holidayFor(s.id,date)) ake[s.id]=true; });
   Object.entries(S.companies).forEach(([co,c])=>c.workers.forEach(w=>{
-    const a=(c.assign[date]||{})[w.id], sid=aSite(a), it={co,w,n:w.grp?(a&&a.n||1):1};
-    if(a===OFF) off.push(it); else if(a===LEAVE) lv.push(it); else if(sid&&site(sid)) (by[sid]=by[sid]||[]).push(it); else un.push(it);
+    const a=(c.assign[date]||{})[w.id];
+    if(a===OFF) off.push({co,w,n:1}); else if(a===LEAVE) lv.push({co,w,n:1});
+    else { const ps=parts(a).filter(p=>site(p.sid));
+      if(ps.length){ ps.forEach(p=>(by[p.sid]=by[p.sid]||[]).push({co,w,n:p.w,tag:p.tag||'',mv:!!p.mv}));
+        const tot=ps.reduce((t,p)=>t+p.w,0); if(!w.grp&&tot<1&&!ps.some(p=>p.mv)) un.push({co,w,n:1-tot,tag:ps[0].tag==='午前'?'午後が未配置':'午前が未配置'}); }
+      else if(!w.grp) un.push({co,w,n:1}); }
   }));
-  return {by,off,un,lv};
+  return {by,off,un,lv,ake};
 }
-function group(items){
+function group(items,sid){
   const g={}; items.forEach(i=>{const k=i.w.org||i.co;(g[k]=g[k]||[]).push(i)});
-  return Object.entries(g).map(([co,l])=>`<div class="co">${esc(co)}（${cnt(l)}名）</div><div class="chips">${l.map(i=>i.w.grp?`<span class="chip">氏名未定<small>${i.n}名</small></span>`:`<span class="chip">${esc(i.w.name)}${i.w.trade?`<small>${esc(i.w.trade)}</small>`:''}</span>`).join('')}</div>`).join('');
+  return Object.entries(g).map(([co,l])=>`<div class="co">${esc(co)}（${cntTxt(l)}）</div><div class="chips">${l.map(i=>i.w.grp?`<span class="chip">氏名未定<small>${i.n}名</small></span>`:`<span class="chip">${esc(i.w.name)}${sid&&!i.mv?newMark(S.companies[i.co],i.w,sid,S.date):''}${i.tag?`<small style="color:#b26a00;font-weight:700">${i.tag}</small>`:''}${i.w.trade?`<small>${esc(i.w.trade)}</small>`:''}</span>`).join('')}</div>`).join('');
 }
 function vDay(){
   const d=S.date, {by,off,un,lv}=dayData(d), w=parse(d).getDay();
   const total=Object.values(by).reduce((a,b)=>a+cnt(b),0);
-  const cards=S.sites.filter(s=>siteActive(s,d)||by[s.id]).map(s=>{const l=by[s.id]||[];const per=(s.start||s.end)?` <span class="per">${s.start?md(s.start):''}〜${s.end?md(s.end):''}</span>`:'';return `<div class="card" style="border-left:6px solid ${siteColor(s.id)}"><h3><span>${esc(s.name)}${per}</span><span class="cnt">${cnt(l)}名</span></h3>${l.length?group(l):'<div class="co">配置なし</div>'}${fixedHtml(s.id,d)}</div>`}).join('');
-  return `<div class="bar"><button onclick="S.date=addDays(S.date,-1);save();render()">◀</button><div class="t">${d.replace(/-/g,'/')}(${WD[w]})　配置 ${total}名</div><button onclick="S.date=today();save();render()">今日</button><button onclick="S.date=addDays(S.date,1);save();render()">▶</button></div>
+  const vs=S.sites.filter(s=>(!s.used&&siteActive(s,d))||by[s.id]||akeAny(s.id,d)).sort(kindSort);
+  const cards=vs.map((s,i)=>{const l=by[s.id]||[];const per=(s.dates&&s.dates.length)?` <span class="per">単発 ${s.dates.map(md).join('・')}</span>`:(s.start||s.end)?` <span class="per">${s.start?md(s.start):''}〜${s.end?md(s.end):''}</span>`:'';return `${secHd(vs,i)}<div class="card" style="border-left:6px solid ${siteColor(s.id)}"><h3><span>${esc(s.name)}${per}</span><span class="cnt">${cntTxt(l)}</span></h3>${s.memo?`<div class="co" style="margin:-4px 0 4px">${esc(s.memo)}</div>`:''}${l.length&&akeAny(s.id,d)?'<div class="co" style="font-weight:700;color:var(--ng)">空けの日ですが配置があります（備考を確認）</div>':''}${l.length?group(l,s.id):akeAny(s.id,d)?'<div class="co" style="font-weight:700">空け（'+esc(akeInfo(s,d))+'）</div>':'<div class="co">配置なし</div>'}${noteHtml(s.id,d)}${fixedHtml(s.id,d)}</div>`}).join('');
+  return `<div class="bar"><button onclick="S.date=addDays(S.date,-1);save();render()">◀</button><div class="t">${d.replace(/-/g,'/')}(${WD[w]})　配置 ${total}名 ${stTag(d)}</div><button onclick="S.date=today();save();render()">今日</button><button onclick="S.date=addDays(S.date,1);save();render()">▶</button></div>
+  ${holidaysOn(d).length?`<div class="warn">休工日：${holidaysOn(d).map(h=>esc(h.name)+'（'+(h.site?esc((site(h.site)||{name:'削除済'}).name):'全現場')+'）').join('、')}</div>`:''}
   ${S.sites.length?cards:'<div class="warn">現場が未登録です。「設定」で追加してください。</div>'}
-  ${un.length?`<div class="card"><h3><span>未配置</span><span class="cnt" style="background:#fdecef;color:var(--ng)">${cnt(un)}名</span></h3>${group(un)}</div>`:''}
   ${lv.length?`<div class="card"><h3><span>年休</span><span class="cnt" style="background:#fde7c8;color:#7a4a00">${cnt(lv)}名</span></h3>${group(lv)}</div>`:''}
-  ${off.length?`<div class="card"><h3><span>休み</span><span class="cnt">${cnt(off)}名</span></h3>${group(off)}</div>`:''}`;
+  ${off.length?`<div class="card"><h3><span>休み</span><span class="cnt">${cnt(off)}名</span></h3>${group(off)}</div>`:''}
+  ${tentHtml()}`;
 }
 
 /* ---------- 週間 ---------- */
 function vWeek(){
   const days=[...Array(7)].map((_,i)=>addDays(S.week,i)), td=today(), dd=days.map(dayData);
-  const head=days.map((d,i)=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})</th>`}).join('');
-  const rows=S.sites.filter(s=>days.some(d=>siteActive(s,d))||dd.some(x=>x.by[s.id])).map(s=>`<tr><td class="nm"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${siteColor(s.id)};margin-right:6px"></span>${esc(s.name)}</td>`+dd.map((x,i)=>{const n=cnt(x.by[s.id]||[]);return `<td class="n ${n?'hi':'z'}" onclick="S.date='${days[i]}';go('day')">${n||'–'}</td>`}).join('')+'</tr>').join('');
-  const un=`<tr><td class="nm">未配置</td>`+dd.map((x,i)=>{const n=x.un.length;return `<td class="n ${n?'':'z'}" style="${n?'color:var(--ng)':''}" onclick="S.date='${days[i]}';go('day')">${n||'–'}</td>`}).join('')+'</tr>';
+  const head=days.map((d,i)=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})${hTag(d)}<br>${stTag(d)}</th>`}).join('');
+  const rows=S.sites.filter(s=>(!s.used&&days.some(d=>siteActive(s,d)))||dd.some(x=>x.by[s.id]||x.ake[s.id])).map(s=>`<tr><td class="nm"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${siteColor(s.id)};margin-right:6px"></span>${esc(s.name)}</td>`+dd.map((x,i)=>{const l0=x.by[s.id]||[], n=cnt(l0), m=l0.filter(q=>q.mv).length;return `<td class="n ${n||m?'hi':'z'}" onclick="S.date='${days[i]}';go('day')">${n?n+(m?`<small>＋移${m}</small>`:'')+(x.ake[s.id]?'<small>空け</small>':''):m?'移動'+m:x.ake[s.id]?'空け':'–'}</td>`}).join('')+'</tr>').join('');
+  const un='';
   return `<div class="bar"><button onclick="shiftWeek(-7)">◀ 前週</button><div class="t">${md(days[0])} 〜 ${md(days[6])}（人数）</div><button onclick="S.week=monday(today());render()">今週</button><button onclick="shiftWeek(7)">次週 ▶</button></div>
   <div class="grid-wrap"><table class="mat"><thead><tr><th class="nm">現場</th>${head}</tr></thead><tbody>${rows}${un}</tbody></table></div>
   <p style="color:var(--sub);font-size:13px">数字をタップするとその日の詳細（誰がどの現場か）を表示します。</p>`;
+}
+
+/* ---------- かんたん登録（＋ボタン）：現場・作業員・年休をその場でさっと登録／追記 ---------- */
+let Q={mode:'new',tab:'site',type:'tent',dates:[],id:'',via:false,wid:'',ok:'',wk:'p',org:'',trade:'',lsel:[],lq:'',ld1:'',ld2:'',lskip:true,lcancel:false};
+const QTYPES=[['tent','予定（日付未定）'],['one','単発（施工日）'],['res','常駐（期間）'],['work','その他作業']];
+function qv(id){ const e=document.getElementById(id); return e?e.value:undefined; }
+function qSync(){
+  const g=(id,k)=>{ const v=qv(id); if(v!==undefined) Q[k]=v; };
+  g('qn','name'); g('qm','memo'); g('qs','start'); g('qe','end'); g('qwn','wname'); g('qwo','org'); g('qwt','trade'); g('ql1','ld1'); g('ql2','ld2'); g('qlq','lq');
+  g('qen','en'); g('qeo','eo'); g('qet','et'); g('qel','el');
+  const k=document.getElementById('qlk'); if(k) Q.lskip=k.checked;
+}
+function qBlank(){ return {name:'',memo:'',start:'',end:'',type:'tent',dates:[],id:'',via:false,wid:'',wname:'',lsel:[],lq:'',ld1:'',ld2:'',lskip:true,lcancel:false}; }
+/* tab: 'site'|'worker' / id: 現場のid（指定すると、その現場の更新画面を開く）。mode: 'new'|'upd' */
+function openQuick(tab,id,mode){
+  const cur=Q;
+  Q={...qBlank(),mode:mode||(id?'upd':'new'),tab:tab||'site',ok:'',wk:'p',org:cur.org||'',trade:cur.trade||''};
+  if(Q.tab==='worker') Q.wk=Q.mode==='upd'?'e':'p';
+  if(id){ const s=site(id); if(!s) return; qLoadSite(s); }
+  drawQuick();
+}
+function qLoadSite(s){
+  Q.tab='site'; Q.mode='upd'; Q.id=s.id; Q.name=s.name; Q.memo=s.memo||''; Q.start=s.start||''; Q.end=s.end||'';
+  Q.type=s.tentative?'tent':s.kind==='work'?'work':(hasD(s)&&!hasP(s))?'one':'res'; Q.dates=(s.dates||[]).slice();
+}
+function qTab(t){ qSync(); Q.tab=t; Q.ok=''; if(t==='worker') Q.wk=Q.mode==='upd'?(Q.wk==='l'?'l':'e'):(Q.wk==='g'?'g':'p'); drawQuick(); }
+function qType(t){ qSync(); Q.type=t; drawQuick(); }
+function qMode(m){
+  qSync(); Q.mode=m; Q.ok=''; Q.id=''; Q.wid='';
+  Object.assign(Q,{name:'',memo:'',start:'',end:'',type:'tent',dates:[],wname:''});
+  if(Q.tab==='worker') Q.wk=m==='upd'?'e':'p';
+  drawQuick();
+}
+function qWk(k){ qSync(); Q.wk=k; Q.mode=(k==='l'||k==='e')?'upd':'new'; Q.ok=''; Q.wid=''; drawQuick(); }
+function qPick(){ qMode(Q.mode==='upd'?'new':'upd'); }
+/* 更新：検索して現場を選ぶ */
+function qEditSite(id){ qSync(); const s=site(id); if(!s) return; Object.assign(Q,qBlank(),{mode:'upd',tab:'site',ok:''}); qLoadSite(s); Q.via=true; drawQuick(); }
+function qBackSearch(){ qSync(); Object.assign(Q,qBlank(),{mode:'upd',ok:''}); drawQuick(); }
+function qSiteList(){
+  const t=(qv('qsq')||'').toLowerCase().split(/[\s,、，　]+/).filter(Boolean);
+  const l=S.sites.filter(s=>!t.length||t.some(x=>(s.name+' '+(s.memo||'')).toLowerCase().includes(x))).sort((a,b)=>(a.doneAt?1:0)-(b.doneAt?1:0));
+  const e=document.getElementById('qsl'); if(!e) return;
+  e.innerHTML=l.map(s=>`<button style="display:block;width:100%;text-align:left;margin-bottom:6px;background:#fff;color:var(--txt);border:1px solid var(--line)" onclick="qEditSite('${s.id}')"><b>${esc(s.name)}</b> <small style="color:var(--sub)">${esc(s.doneAt?'施工完了':s.tentative?'予定（日付未定）':s.kind==='work'?'その他作業':siteType(s)||'常時')}${s.memo?'　'+esc(s.memo):''}</small></button>`).join('')||'<div class="co">該当する現場がありません。「新規登録」で追加できます</div>';
+}
+/* 更新：検索して作業員を選ぶ */
+function qWorkerList(){
+  const e=document.getElementById('qwl'); if(!e) return; const q=qv('qwq')||'', yr=new Date().getFullYear();
+  const ws=me().workers.filter(w=>qMatch(w,q)).sort((x,y)=>(x.org||'').localeCompare(y.org||'','ja')||x.name.localeCompare(y.name,'ja'));
+  e.innerHTML=ws.map(w=>`<button style="display:block;width:100%;text-align:left;margin-bottom:6px;background:#fff;color:var(--txt);border:1px solid var(--line)" onclick="qEditW('${w.id}')"><b>${esc(w.name)}</b> <small style="color:var(--sub)">${w.grp?'人数枠':esc([w.org,w.trade].filter(Boolean).join('　')||'自社')}${!w.grp?'　'+yr+'年 年休'+leaveDates(w,yr).length+'日':''}</small></button>`).join('')||'<div class="co">該当する作業員がいません。「新規登録」で追加できます</div>';
+}
+function qEditW(id){
+  qSync(); const w=me().workers.find(x=>x.id===id); if(!w) return;
+  Q.wid=id; Q.wk='e'; Q.mode='upd'; Q.ok=''; Q.en=w.name; Q.eo=w.grp?'':(w.org||''); Q.et=w.trade||''; Q.el=w.leaveTotal||''; drawQuick();
+}
+function qBackW(){ qSync(); Q.wid=''; Q.ok=''; drawQuick(); }
+function qLeaveList(){
+  const e=document.getElementById('qll'); if(!e) return; const q=qv('qlq')||'';
+  const yr=new Date().getFullYear(), c=me();
+  const ws=c.workers.filter(w=>!w.grp&&qMatch(w,q)).sort((x,y)=>(x.org||'').localeCompare(y.org||'','ja'));
+  e.innerHTML=ws.map(w=>{ const n=leaveDates(w,yr).length;
+    return `<label style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:17px;padding:8px 0;margin:0;border-bottom:1px solid var(--line)"><input type="checkbox" style="width:28px;min-height:28px;flex:none" ${Q.lsel.includes(w.id)?'checked':''} onchange="qLsel('${w.id}',this.checked)"><span style="flex:1">${esc(w.name)} <small style="color:var(--sub)">${esc(w.org||'')}</small></span><small style="color:var(--sub)">${yr}年 ${n}日${w.leaveTotal?` / 残${w.leaveTotal-n}`:''}</small></label>`; }).join('')||'<div class="co" style="padding:8px">該当する作業員がいません</div>';
+}
+function qLsel(id,on){ Q.lsel=Q.lsel.filter(x=>x!==id); if(on) Q.lsel.push(id); const n=document.getElementById('qln'); if(n) n.textContent=Q.lsel.length; }
+function drawQuick(){
+  const prime=isPrime(), canW=!prime, upd=Q.mode==='upd';
+  const siteEdit=Q.tab==='site'&&!!Q.id, wEdit=Q.tab==='worker'&&Q.wk==='e'&&!!Q.wid, editing=siteEdit||wEdit;
+  const orgs=[...new Set((S.role&&!prime?me().workers:[]).map(w=>w.org).filter(Boolean))];
+  const tabs=editing?'':`<div class="qt"><button class="${Q.tab==='site'?'on':''}" onclick="qTab('site')">現場</button>${canW?`<button class="${Q.tab==='worker'?'on':''}" onclick="qTab('worker')">作業員・年休</button>`:'<button disabled>作業員（2次の画面）</button>'}</div>`;
+  const modeBar=editing?'':`<div class="qt"><button class="${!upd?'on':''}" onclick="qMode('new')">＋ 新規登録</button><button class="${upd?'on':''}" onclick="qMode('upd')">✎ 更新（検索して選ぶ）</button></div>`;
+  const ok=Q.ok?`<div class="qok">✔ ${esc(Q.ok)}</div>${Q.tab==='site'?`<div class="row" style="margin:-2px 0 8px"><button onclick="closeM();go('sites')">現場一覧で確認</button>${Q.last&&site(Q.last)&&!prime?`<button onclick="closeM();editFixed('${Q.last}')">この現場の作業員を決める</button>`:''}</div>`:''}`:'';
+  let body;
+  if(Q.tab==='site'){
+    if(upd&&!siteEdit){
+      body=`${ok}<input id="qsq" type="search" placeholder="🔍 更新する現場名・メモ（複数可）" oninput="qSiteList()" autocomplete="off"><div id="qsl" style="max-height:46vh;overflow:auto;margin-top:6px"></div><div class="row" style="margin-top:10px"><button onclick="closeM()">閉じる</button></div>`;
+    }else{
+      const ty=`<div class="qt">${QTYPES.map(([k,l])=>`<button class="${Q.type===k?'on':''}" onclick="qType('${k}')">${l}</button>`).join('')}</div>`;
+      const dts=`<div class="co" style="margin-top:6px">単発の施工日${Q.type==='res'?'（常駐に加えて入る日）':''}</div><div class="chips">${Q.dates.map(d=>`<span class="chip">${md(d)}(${WD[parse(d).getDay()]}) <a style="color:var(--ng);padding:0 4px;cursor:pointer" onclick="qDelDate('${d}')">✕</a></span>`).join('')||'<span class="co">なし（追加してください）</span>'}</div><div class="row"><input type="date" id="qd"><button onclick="qAddDate()">施工日を追加</button></div>`;
+      let extra='';
+      if(Q.type==='res') extra=`<div class="co">常駐の期間</div><div class="row"><input type="date" id="qs" value="${esc(Q.start||'')}"><span>〜</span><input type="date" id="qe" value="${esc(Q.end||'')}"></div><div class="co">開始・終了は片方だけでも構いません</div>${dts}`;
+      else if(Q.type==='one') extra=dts;
+      const sel=Q.id?site(Q.id):null;
+      const cur=sel?`<div class="co" style="margin-bottom:6px">現在の登録：${esc(sel.tentative?'予定（日付未定）':sel.kind==='work'?'その他作業':siteType(sel)||'常時')}${sel.start||sel.end?'　期間 '+(sel.start?md(sel.start):'')+'〜'+(sel.end?md(sel.end):''):''}${sel.dates&&sel.dates.length?'　施工日 '+sel.dates.map(md).join('・'):''}</div>`:'';
+      const back=siteEdit&&Q.via?`<div class="row" style="margin-bottom:6px"><button onclick="qBackSearch()">← 別の現場を選ぶ</button></div>`:'';
+      body=`${ok}${back}${cur}<label>現場名（略称でOK）</label><input id="qn" placeholder="例：東建/北町" value="${esc(Q.name||'')}" autocomplete="off">${ty}${extra}
+       <label>メモ（${siteEdit?'書き足せます':'任意'}）</label><input id="qm" placeholder="例：1月ごろ、柱スリム" value="${esc(Q.memo||'')}" autocomplete="off">
+       <div class="row" style="margin-top:14px"><button class="pri" style="flex:1" onclick="qSaveSite()">${siteEdit?'更新して保存':'登録'}</button>${siteEdit&&Q.type==='tent'?`<button class="ng" onclick="qDelSite()">削除</button>`:''}<button onclick="closeM()">閉じる</button></div>`;
+    }
+  }else{
+    const sub=upd?`<div class="qt"><button class="${Q.wk!=='l'?'on':''}" onclick="qWk('e')">登録内容を直す</button><button class="${Q.wk==='l'?'on':''}" onclick="qWk('l')">年休の登録・取消</button></div>`
+      :`<div class="qt"><button class="${Q.wk!=='g'?'on':''}" onclick="qWk('p')">個人</button><button class="${Q.wk==='g'?'on':''}" onclick="qWk('g')">会社＋人数</button></div>`;
+    let form;
+    if(Q.wk==='p') form=`<label>氏名（略称でOK。同じ苗字は 鈴木(達)）</label><input id="qwn" placeholder="例：佐々木(恵)" value="${esc(Q.wname||'')}" autocomplete="off">
+     <label>所属会社（自社は空欄）</label><input id="qwo" list="qol" value="${esc(Q.org||'')}" autocomplete="off"><datalist id="qol">${orgs.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+     <label>職種（任意）</label><input id="qwt" value="${esc(Q.trade||'')}" autocomplete="off">
+     <div class="row" style="margin-top:14px"><button class="pri" style="flex:1" onclick="qSaveWorker()">登録</button><button onclick="closeM()">閉じる</button></div>`;
+    else if(Q.wk==='g') form=`<label>会社名（氏名が決まっていない会社）</label><input id="qwn" placeholder="例：○○会社" value="${esc(Q.wname||'')}" autocomplete="off">
+     <div class="row" style="margin-top:14px"><button class="pri" style="flex:1" onclick="qSaveWorker()">登録</button><button onclick="closeM()">閉じる</button></div>`;
+    else if(Q.wk==='e'&&!wEdit) form=`<input id="qwq" type="search" placeholder="🔍 更新する人を検索（複数可：大野 田中）" oninput="qWorkerList()" autocomplete="off"><div id="qwl" style="max-height:44vh;overflow:auto;margin-top:6px"></div><div class="row" style="margin-top:10px"><button onclick="closeM()">閉じる</button></div>`;
+    else if(Q.wk==='e'){
+      const w=me().workers.find(x=>x.id===Q.wid)||{}, yr=new Date().getFullYear(), n=w.grp?0:leaveDates(w,yr).length;
+      form=`<div class="row" style="margin-bottom:6px"><button onclick="qBackW()">← 別の人を選ぶ</button></div>
+       <label>${w.grp?'会社名':'氏名'}</label><input id="qen" value="${esc(Q.en||'')}" autocomplete="off">
+       ${w.grp?'':`<label>所属会社（自社は空欄）</label><input id="qeo" list="qol" value="${esc(Q.eo||'')}" autocomplete="off"><datalist id="qol">${orgs.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+       <label>職種（任意）</label><input id="qet" value="${esc(Q.et||'')}" autocomplete="off">
+       <label>年休の付与日数（任意）　${yr}年の取得：${n}日${w.leaveTotal?' ／ 残り '+(w.leaveTotal-n)+'日':''}</label><input id="qel" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(Q.el)}">`}
+       <div class="row" style="margin-top:14px"><button class="pri" style="flex:1" onclick="qSaveWorkerEdit()">更新して保存</button>${w.grp?'':`<button onclick="qToLeave()">年休を登録</button>`}</div>
+       <div class="row" style="margin-top:8px"><button class="ng" onclick="delWorker('${w.id}')">削除</button><button onclick="closeM()">閉じる</button></div>`;
+    }
+    else form=`<label>作業員（複数名で検索可：大野 田中）</label><input id="qlq" type="search" placeholder="🔍 苗字・会社名" value="${esc(Q.lq||'')}" oninput="qLeaveList()" autocomplete="off">
+     <div id="qll" style="max-height:30vh;overflow:auto;margin-top:6px"></div>
+     <label>年休の日付（終了日は、続けて取るときだけ）</label><div class="row"><input type="date" id="ql1" value="${esc(Q.ld1||'')}"><span>〜</span><input type="date" id="ql2" value="${esc(Q.ld2||'')}"></div>
+     <label style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:15px"><input type="checkbox" id="qlk" style="width:24px;min-height:24px;flex:none" ${Q.lskip?'checked':''}>期間のとき土日を除く</label>
+     <div class="qt"><button class="${!Q.lcancel?'on':''}" onclick="qLc(false)">年休を登録</button><button class="${Q.lcancel?'on':''}" onclick="qLc(true)">年休を取り消す</button></div>
+     <div class="row" style="margin-top:8px"><button class="pri" style="flex:1" onclick="qSaveLeave()">${Q.lcancel?'取り消す':'登録する'}（<span id="qln">${Q.lsel.length}</span>名）</button><button onclick="closeM()">閉じる</button></div>`;
+    body=`${ok}${sub}${form}`;
+  }
+  modal(`<h4>${siteEdit?'現場を更新':wEdit?'作業員を更新':'かんたん登録'}</h4>${tabs}${modeBar}${body}`);
+  if(Q.tab==='site'&&upd&&!siteEdit) qSiteList();
+  if(Q.tab==='worker'&&Q.wk==='l') qLeaveList();
+  if(Q.tab==='worker'&&Q.wk==='e'&&!wEdit) qWorkerList();
+  setTimeout(()=>{ let id=Q.tab==='site'?(upd&&!siteEdit?'qsq':'qn'):(Q.wk==='l'?'qlq':Q.wk==='e'?(wEdit?'':'qwq'):'qwn'); const e=id&&document.getElementById(id); if(e&&!e.value) e.focus(); },60);
+}
+function qLc(v){ qSync(); Q.lcancel=v; drawQuick(); }
+function qToLeave(){ qSync(); const id=Q.wid; Q.wk='l'; Q.mode='upd'; Q.wid=''; Q.lsel=[id]; Q.lq=''; Q.ok=''; drawQuick(); }
+function qAddDate(){ qSync(); const v=qv('qd'); if(!v) return alert('日付を選んでください'); if(!Q.dates.includes(v)) Q.dates.push(v); Q.dates.sort(); drawQuick(); }
+function qDelDate(d){ qSync(); Q.dates=Q.dates.filter(x=>x!==d); drawQuick(); }
+function qSaveSite(){
+  qSync(); const name=(Q.name||'').trim(); if(!name) return alert('現場名を入れてください');
+  if(S.sites.some(s=>s.id!==Q.id&&s.name===name)) return alert('同じ名前の現場がすでにあります');
+  let s=Q.id?site(Q.id):null; const isNew=!s; if(!s) s={id:uid(),name};
+  const bak=JSON.stringify(s);
+  s.name=name; if(Q.memo&&Q.memo.trim()) s.memo=Q.memo.trim(); else delete s.memo;
+  delete s.tentative; delete s.kind;
+  if(Q.type==='tent'){ s.tentative=true; delete s.start; delete s.end; delete s.dates; }
+  else if(Q.type==='one'){
+    if(!Q.dates.length) return restoreSite(s,bak,'施工日を1日以上追加してください');
+    s.dates=Q.dates.slice(); delete s.start; delete s.end;
+  }else if(Q.type==='res'){
+    const a=Q.start||'', b=Q.end||''; if(a&&b&&a>b) return restoreSite(s,bak,'終了日が開始日より前です');
+    if(a) s.start=a; else delete s.start; if(b) s.end=b; else delete s.end;
+    if(Q.dates.length) s.dates=Q.dates.slice(); else delete s.dates;
+  }else if(Q.type==='work'){ s.kind='work'; }
+  if(isNew) S.sites.push(s);
+  save(); schedulePush();
+  const tl=QTYPES.find(x=>x[0]===Q.type)[1]; Q.last=s.id;
+  if(Q.id&&!Q.via){ closeM(); render(); return; }
+  if(Q.id){ Object.assign(Q,qBlank(),{mode:'upd',tab:'site',last:s.id}); Q.ok='「'+name+'」を更新しました（'+tl+'）。続けて更新できます'; render(); drawQuick(); return; }
+  Q.ok='「'+name+'」を登録しました（'+tl+'）。続けて登録できます'; Q.name=''; Q.memo=''; Q.dates=[]; Q.start=''; Q.end='';
+  render(); drawQuick();
+}
+function restoreSite(s,bak,msg){ if(S.sites.includes(s)){ const o=JSON.parse(bak); Object.keys(s).forEach(k=>delete s[k]); Object.assign(s,o); } alert(msg); }
+function qDelSite(){ if(!Q.id||!confirm('この現場を削除しますか？')) return; S.sites=S.sites.filter(s=>s.id!==Q.id); save(); schedulePush(); closeM(); render(); }
+function qSaveWorker(){
+  qSync(); const c=me(), name=(Q.wname||'').trim(); if(!name) return alert(Q.wk==='g'?'会社名を入れてください':'氏名を入れてください');
+  if(Q.wk==='g'){
+    if(c.workers.some(w=>w.grp&&w.name===name)) return alert('同じ会社名の人数枠がすでにあります');
+    c.workers.push({id:uid(),name,org:name,grp:true});
+  }else{
+    const org=(Q.org||'').trim(), trade=(Q.trade||'').trim();
+    if(c.workers.some(w=>!w.grp&&w.name===name&&(w.org||'')===org)&&!confirm('同じ名前の人がすでにいます。同じ苗字は「鈴木(達)」のように名の1文字目を付けると区別できます。このまま登録しますか？')) return;
+    c.workers.push({id:uid(),name,trade,org,leaveTotal:0}); Q.org=org; Q.trade=trade;
+  }
+  touch(); Q.ok='「'+name+'」を登録しました。続けて登録できます'; Q.wname=''; render(); drawQuick();
+}
+function qSaveWorkerEdit(){
+  qSync(); const c=me(), w=c.workers.find(x=>x.id===Q.wid); if(!w) return;
+  const name=(Q.en||'').trim(); if(!name) return alert(w.grp?'会社名を入れてください':'氏名を入れてください');
+  if(w.grp){
+    if(c.workers.some(x=>x.id!==w.id&&x.grp&&x.name===name)) return alert('同じ会社名の人数枠がすでにあります');
+    w.name=name; w.org=name;
+  }else{
+    const org=(Q.eo||'').trim(), trade=(Q.et||'').trim(), lt=parseFloat(Q.el)||0;
+    if(c.workers.some(x=>x.id!==w.id&&!x.grp&&x.name===name&&(x.org||'')===org)&&!confirm('同じ名前の人がすでにいます。同じ苗字は「鈴木(達)」のように名の1文字目を付けると区別できます。このまま更新しますか？')) return;
+    w.name=name; w.org=org; w.trade=trade; w.leaveTotal=lt;
+  }
+  touch(); Q.ok='「'+name+'」を更新しました。続けて更新できます'; Q.wid=''; render(); drawQuick();
+}
+/* 年休の登録・取り消し（複数名×期間）。日付が1日だけのときは土日でもそのまま登録する */
+function qSaveLeave(){
+  qSync(); const c=me();
+  const ws=Q.lsel.map(id=>c.workers.find(w=>w.id===id)).filter(Boolean);
+  if(!ws.length) return alert('作業員を選んでください');
+  const a=Q.ld1; if(!a) return alert('年休の日付を選んでください');
+  const b=Q.ld2||a; if(b<a) return alert('終了日が開始日より前です');
+  const days=[]; for(let d=a;d<=b;d=addDays(d,1)){ if(days.length>=62) return alert('期間が長すぎます（62日まで）'); const wd=parse(d).getDay(); if(a!==b&&Q.lskip&&(wd===0||wd===6)) continue; days.push(d); }
+  if(!days.length) return alert('対象の日がありません（土日だけの期間です）');
+  let n=0, conflicts=[];
+  if(Q.lcancel){
+    ws.forEach(w=>days.forEach(d=>{ if(((c.assign[d]||{})[w.id])===LEAVE){ delete c.assign[d][w.id]; n++; markChange(d); } }));
+    touch(); Q.ok=n?ws.map(w=>w.name).join('・')+'の年休を'+n+'件取り消しました':'取り消せる年休がありませんでした';
+  }else{
+    ws.forEach(w=>days.forEach(d=>{ const v=((c.assign[d]||{})[w.id]); if(v&&v!==OFF&&v!==LEAVE&&parts(v).some(p=>site(p.sid))) conflicts.push([w,d]); }));
+    let replace=true;
+    if(conflicts.length) replace=confirm('すでに現場に配置されている日が'+conflicts.length+'件あります（'+conflicts.slice(0,3).map(([w,d])=>w.name+' '+md(d)).join('、')+(conflicts.length>3?' ほか':'')+'）。\n年休に置き換えますか？\n「いいえ」を選ぶと、その日は年休にしません。');
+    ws.forEach(w=>days.forEach(d=>{
+      const v=((c.assign[d]||{})[w.id]); if(v===LEAVE) return;
+      if(conflicts.some(x=>x[0]===w&&x[1]===d)&&!replace) return;
+      c.assign[d]=c.assign[d]||{}; c.assign[d][w.id]=LEAVE; n++; markChange(d);
+    }));
+    touch(); Q.ok=n?ws.map(w=>w.name).join('・')+'に年休を'+n+'件登録しました（'+md(days[0])+(days.length>1?'〜'+md(days[days.length-1]):'')+'）':'登録済みか、置き換えなかったため、変更はありません';
+  }
+  Q.lsel=[]; Q.ld1=''; Q.ld2=''; render(); drawQuick();
+}
+
+/* ---------- 現場一覧（登録した現場を確認し、作業員を決める） ---------- */
+function siteSpan(s){
+  const starts=[...(s.dates||[]),...(s.start?[s.start]:[])].sort(), ends=[...(s.dates||[]),...(s.end?[s.end]:[])].sort(), open=hasP(s)&&!s.end;
+  return {first:starts[0]||'', last:open?'':(ends[ends.length-1]||''), open};
+}
+function siteGroup(s){
+  if(s.tentative) return 'tent';
+  const t=today(), sp=siteSpan(s);
+  if(s.doneAt) return 'end';
+  if(sp.last&&!sp.open&&sp.last<t) return 'end';
+  if(sp.first&&sp.first>t) return 'soon';
+  return 'now';
+}
+function siteLine(s){
+  const out=[];
+  if(hasP(s)) out.push('期間 '+(s.start?md(s.start):'')+'〜'+(s.end?md(s.end):''));
+  if(hasD(s)) out.push('施工日 '+s.dates.map(md).join('・'));
+  if(s.doneAt) out.push('施工完了 '+md(s.doneAt));
+  return out.join('　');
+}
+function fixedNames(sid){
+  const out=[]; Object.entries(S.companies).forEach(([co,c])=>{ const l=((c.fixed||{})[sid]||[]).map(id=>(c.workers.find(w=>w.id===id)||{}).name).filter(Boolean); if(l.length) out.push(l); });
+  return out.flat();
+}
+function siteCard(s){
+  const own=!isPrime(), g=siteGroup(s), fx=fixedNames(s.id);
+  const tag=s.tentative?'予定（日付未定）':s.kind==='work'?'その他作業':siteType(s)||'常時';
+  const btn=(l,f,cls)=>`<button ${cls?`class="${cls}"`:''} onclick="${f}">${l}</button>`;
+  const btns=[btn('追記・変更',`openQuick('site','${s.id}')`),
+    own&&!s.doneAt?btn(fx.length?`作業員を決める（${fx.length}名）`:'作業員を決める',`editFixed('${s.id}')`):'',
+    own&&fx.length&&!s.tentative&&!s.doneAt?btn('予定日に配置',`placeFixedAll('${s.id}')`,'pri'):'',
+    g==='now'&&!s.doneAt&&!s.tentative?btn('施工完了',`doneSite('${s.id}')`):'',
+    s.doneAt?btn('再開',`reopenSite('${s.id}')`):''].filter(Boolean).join('');
+  return `<div class="card" style="border-left:6px solid ${siteColor(s.id)}"><h3><span>${esc(s.name)}</span><span class="cnt">${tag}</span></h3>
+    ${siteLine(s)?`<div class="co" style="color:var(--txt)">${esc(siteLine(s))}</div>`:''}${s.memo?`<div class="co">📝 ${esc(s.memo)}</div>`:''}
+    ${fx.length?`<div class="co" style="margin-top:4px">あらかじめ決めた作業員：<b style="color:var(--txt)">${esc(fx.join('、'))}</b></div>`:(own&&!s.doneAt?'<div class="co" style="margin-top:4px">作業員は未定です</div>':'')}
+    <div class="row" style="margin:8px 0 0;flex-wrap:wrap">${btns}</div></div>`;
+}
+function siteListBody(){
+  const q=(S.sq||'').toLowerCase().split(/[\s,、，　]+/).filter(Boolean);
+  const l=S.sites.filter(s=>!q.length||q.some(x=>(s.name+' '+(s.memo||'')).toLowerCase().includes(x)));
+  const G={tent:[],now:[],soon:[],end:[]}; l.forEach(s=>G[siteGroup(s)].push(s));
+  const firstOf=s=>siteSpan(s).first||'9999';
+  G.soon.sort((a,b)=>firstOf(a).localeCompare(firstOf(b))); G.now.sort(kindSort); G.end.sort((a,b)=>(b.doneAt||siteSpan(b).last||'').localeCompare(a.doneAt||siteSpan(a).last||''));
+  const sec=(title,arr,hint,fold)=>{ if(!arr.length) return ''; const inner=arr.map(siteCard).join(''); return fold?`<details style="margin-top:10px"><summary style="font-weight:700;padding:8px 2px;cursor:pointer">${title}（${arr.length}件）</summary>${inner}</details>`:`<div style="margin:14px 0 6px;font-weight:700;font-size:17px">${title}（${arr.length}件）${hint?`<span class="co" style="font-weight:400;margin-left:6px">${hint}</span>`:''}</div>${inner}`; };
+  return (sec('施工中',G.now,'今日が期間内・施工日・常時の現場')+sec('これから（開始前）',G.soon,'開始日が近い順')+sec('予定（日付未定）',G.tent,'日付が決まったら「追記・変更」で現場にします')+sec('終了・施工完了',G.end,'',true))||'<div class="empty">該当する現場がありません</div>';
+}
+function vSites(){
+  return `<div class="row"><input id="sq" type="search" placeholder="🔍 現場名・メモで検索（複数可）" value="${esc(S.sq||'')}" oninput="S.sq=this.value;$('#sl').innerHTML=siteListBody()"><button class="pri" onclick="openQuick('site')">＋ 登録</button></div>
+  <div id="sl">${siteListBody()}</div>`;
+}
+/* その現場の予定日（単発の施工日と、常駐期間の平日。今日以降）に、あらかじめ決めた作業員をまとめて配置する */
+function siteDays(s){
+  const t=today(), out=new Set((s.dates||[]).filter(d=>d>=t));
+  if(hasP(s)){ let a=s.start&&s.start>t?s.start:t; const b=s.end||addDays(a,30); for(let d=a,n=0;d<=b&&n<62;d=addDays(d,1),n++){ const w=parse(d).getDay(); if(w!==0&&w!==6) out.add(d); } }
+  return [...out].sort().filter(d=>siteActive(s,d)&&!isAke(s.id,d));
+}
+function placeFixedAll(sid){
+  const s=site(sid), c=me(), fx=((c.fixed||{})[sid]||[]).filter(id=>c.workers.some(w=>w.id===id));
+  if(!fx.length) return editFixed(sid);
+  const days=siteDays(s); if(!days.length) return alert('配置できる予定日がありません（日付が未定、期間が終わっている、または休工日・空けの日だけです）。\n「追記・変更」で施工日や期間を入れてください。');
+  const label=days.length>1?md(days[0])+'〜'+md(days[days.length-1]):md(days[0]);
+  if(!confirm('「'+s.name+'」の作業員'+fx.length+'名を、予定日'+days.length+'日分（'+label+'）に配置します。\nすでに他の予定が入っている日は飛ばします。よろしいですか？')) return;
+  let add=0, skip=0;
+  days.forEach(d=>{ c.assign[d]=c.assign[d]||{}; fx.forEach(id=>{ const v=c.assign[d][id]; if(!v){ c.assign[d][id]=sid; add++; } else if(!inSite(v,sid)) skip++; }); markChange(d); });
+  touch(); render();
+  alert(add+'件を配置しました。'+(skip?'\n他の現場・休み・年休が入っていて飛ばした：'+skip+'件':''));
+}
+
+/* ---------- 日報・売上 ---------- */
+function vRep(){
+  const days=[...Array(7)].map((_,i)=>addDays(S.week,i)), td=today(), dd=days.map(dayData), ed=!isPrime();
+  const sites=S.sites.filter(s=>s.kind!=='work'&&dd.some(x=>cnt(x.by[s.id]||[])>0));
+  const get=(d,sid,k)=>Object.values(S.companies).some(c=>!!((((c.rep||{})[d]||{})[sid]||{})[k]));
+  let missR=0, missS=0, total=0;
+  const head=days.map(d=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})${hTag(d)}</th>`}).join('');
+  const rows=sites.map(s=>`<tr><td class="nm"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${siteColor(s.id)};margin-right:6px"></span>${esc(s.name)}</td>`+dd.map((x,i)=>{
+    const n=cnt(x.by[s.id]||[]); if(n<=0) return '<td></td>';
+    const d=days[i], r=get(d,s.id,'r'), v=get(d,s.id,'s'); total++;
+    if(d<=td){ if(!r) missR++; if(!v) missS++; }
+    const cls=(r&&v)?'done':(d<=td?'late':'');
+    const box=(k,on,label)=>`<label><input type="checkbox" ${on?'checked':''} ${ed?'':'disabled'} onchange="setRep('${d}','${s.id}','${k}',this.checked)">${label}</label>`;
+    return `<td class="rp ${cls}"><b>${n}名</b>${box('r',r,'日報')}${box('s',v,'売上')}</td>`;
+  }).join('')+'</tr>').join('');
+  return `<div class="bar"><button onclick="shiftWeek(-7)">◀ 前週</button><div class="t">${md(days[0])} 〜 ${md(days[6])}　日報・売上</div><button onclick="S.week=monday(today());render()">今週</button><button onclick="shiftWeek(7)">次週 ▶</button></div>
+  ${sites.length?`<div class="co" style="margin-bottom:8px">施工に入った現場・日だけに表示します。本日までの未チェック：<b style="color:var(--ng)">日報 ${missR}件／売上 ${missS}件</b>（赤い欄が未完了）${ed?'':'　※1次は確認のみ'}</div>
+  <div class="grid-wrap"><table><thead><tr><th class="nm">現場</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">この週に施工に入った現場はありません</div>'}`;
+}
+function setRep(d,sid,k,on){
+  const c=me(); c.rep=c.rep||{}; c.rep[d]=c.rep[d]||{}; c.rep[d][sid]=c.rep[d][sid]||{};
+  if(on) c.rep[d][sid][k]=true; else delete c.rep[d][sid][k];
+  touch(); render();
 }
 
 /* ---------- 集計（所属会社別） ---------- */
 function vSum(){
   const days=[...Array(7)].map((_,i)=>addDays(S.week,i)), td=today(), dd=days.map(dayData), rows={}, sites=new Set();
   dd.forEach((x,i)=>Object.entries(x.by).forEach(([sid,l])=>l.forEach(it=>{
-    const k=it.w.org||it.co, r=rows[k]=rows[k]||{d:Array(7).fill(0),s:{},lv:0}, n=it.n||1;
+    const k=it.w.org||it.co, r=rows[k]=rows[k]||{d:Array(7).fill(0),s:{},lv:0}, n=nv(it);
     r.d[i]+=n; r.s[sid]=(r.s[sid]||0)+n; sites.add(sid);
   })));
-  dd.forEach(x=>x.lv.forEach(it=>{const k=it.w.org||it.co;(rows[k]=rows[k]||{d:Array(7).fill(0),s:{},lv:0}).lv+=it.n||1;}));
+  dd.forEach(x=>x.lv.forEach(it=>{const k=it.w.org||it.co;(rows[k]=rows[k]||{d:Array(7).fill(0),s:{},lv:0}).lv+=nv(it);}));
   const keys=Object.keys(rows).sort((a,b)=>a.localeCompare(b,'ja')), sl=S.sites.filter(s=>sites.has(s.id));
   const sum=a=>a.reduce((t,v)=>t+v,0);
   const head=days.map(d=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}<br>(${WD[w]})</th>`}).join('');
@@ -2689,16 +3301,40 @@ function vSum(){
 function vSet(){
   const known=Object.keys(S.companies).filter(c=>c!=='1次');
   const site1=isPrime()||!S.dbx.on;
-  return `<div class="card"><h3>この端末の立場</h3>
+  return `${!S.role?`<div class="card" style="border:2px solid var(--pri)"><h3>まず試してみる</h3><div class="co" style="margin-bottom:8px">ダミーの現場・作業員を入れて、2次の担当者（山田工業）として操作できます。本番のデータには影響しません。</div><button class="pri" style="width:100%" onclick="demo()">ダミーデータで試す</button></div>`:''}
+  <div class="card"><h3>この端末の立場</h3>
    <div class="row"><button class="${isPrime()?'pri':''}" style="flex:1" onclick="setRole('1次')">1次（自社・閲覧）</button></div>
    <label>協力会社として入力する場合は会社名を入力</label>
    <div class="row"><input id="co" list="cl" placeholder="例：山田工業" value="${isPrime()?'':esc(S.role)}"><datalist id="cl">${known.map(k=>`<option value="${esc(k)}">`).join('')}</datalist><button class="pri" onclick="setRole($('#co').value.trim())">決定</button></div></div>
 
+   <div class="card noprint"><h3>スマホでダミーを試す（QR）</h3><div class="co" style="margin-bottom:6px">スマホのカメラで読み取ると、ダミーデータ入りで開きます（本番のデータには影響しません）。</div><div id="dqr"><div class="co">準備中…</div></div></div>
+
    <div class="card"><h3>現場マスタ${isPrime()?'（1次が管理・協力会社へ自動共有）':''}</h3>
-   <div class="co" style="margin-bottom:6px">単発の現場は、期間（開始日〜終了日）を入れると、その期間だけ選択肢と日別画面に出ます。期間なしは常時表示です。</div>
-   ${S.sites.map(s=>`<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px"><div class="row"><span style="width:12px;height:36px;border-radius:4px;background:${siteColor(s.id)}"></span><input value="${esc(s.name)}" ${site1?`onchange="renSite('${s.id}',this.value)"`:'disabled'}>${site1?`<button class="ng" onclick="delSite('${s.id}')">削除</button>`:''}</div>
-     <div class="row" style="margin:0"><input type="date" value="${s.start||''}" ${site1?`onchange="setSiteDate('${s.id}','start',this.value)"`:'disabled'}><span>〜</span><input type="date" value="${s.end||''}" ${site1?`onchange="setSiteDate('${s.id}','end',this.value)"`:'disabled'}></div></div>`).join('')||'<div class="co">未登録</div>'}
-   ${site1?`<label>現場を追加（期間は任意）</label><div class="row"><input id="ns" placeholder="新しい現場名"></div><div class="row"><input type="date" id="ns1"><span>〜</span><input type="date" id="ns2"><button class="pri" onclick="addSite()">追加</button></div>`:'<div class="co">現場一覧は1次が管理しています。「更新」で最新を取得します。</div>'}</div>
+   <div class="co" style="margin-bottom:6px">・常駐の現場：期間（開始日〜終了日）を入れます。期間なしは常時表示です。<br>・単発の現場：期間は入れず、施工日だけを日付で指定します（複数日も可）。指定した日だけ選べます。<br>・常駐の現場が終盤に単発になる場合：期間の終了日を最後の常駐日にして、そのあとの施工日を追加します（期間と施工日は併用できます）。<br>・毎日は入らない長期現場：「配置がある日だけ日別・週間に表示」にチェックします。</div>
+   ${S.sites.filter(s=>!s.doneAt&&!s.tentative).map(s=>`<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px"><div class="row"><span style="width:12px;height:36px;border-radius:4px;background:${siteColor(s.id)}"></span><input value="${esc(s.name)}" ${site1?`onchange="renSite('${s.id}',this.value)"`:'disabled'}>${siteType(s)?`<span class="chip" style="flex:none">${siteType(s)}</span>`:''}${site1?`<button onclick="doneSite('${s.id}')">施工完了</button><button class="ng" onclick="delSite('${s.id}')">削除</button>`:''}</div>
+     ${site1?`<div class="row" style="margin:6px 0"><input value="${esc(s.memo||'')}" placeholder="メモ（工種・注意点など）" onchange="setSiteMemo('${s.id}',this.value)"></div>`:(s.memo?`<div class="co">${esc(s.memo)}</div>`:'')}
+     <div class="co" style="margin:2px 0">常駐の期間</div>
+     <div class="row" style="margin:0"><input type="date" value="${s.start||''}" ${site1?`onchange="setSiteDate('${s.id}','start',this.value)"`:'disabled'}><span>〜</span><input type="date" value="${s.end||''}" ${site1?`onchange="setSiteDate('${s.id}','end',this.value)"`:'disabled'}></div>
+     ${site1?`<div class="row" style="margin:6px 0 0"><span class="co">種別</span><select onchange="setKind('${s.id}',this.value)"><option value="">現場</option><option value="work" ${s.kind==='work'?'selected':''}>その他作業（倉庫・道具整備など）</option></select></div>`:''}
+     <div class="co" style="margin:6px 0 0">単発の施工日</div>
+     <div class="chips" style="margin-top:2px">${(s.dates||[]).map(d=>`<span class="chip">${md(d)}${site1?` <a style="color:var(--ng);padding:0 4px;cursor:pointer" onclick="delSiteDate('${s.id}','${d}')">✕</a>`:''}</span>`).join('')}</div>
+     ${site1?`<div class="row" style="margin:6px 0 0"><input type="date" id="sd_${s.id}"><button onclick="addSiteDate('${s.id}')">施工日を追加</button></div>
+     <label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;color:var(--txt);font-size:14px"><input type="checkbox" style="width:22px;min-height:22px;flex:none" ${s.used?'checked':''} onchange="setUsed('${s.id}',this.checked)">配置がある日だけ日別・週間に表示</label>`:''}</div>`).join('')||'<div class="co">未登録</div>'}
+   ${site1?`<label>現場を追加</label><div class="row"><input id="ns" placeholder="新しい現場名／作業名"></div>
+     <div class="row"><select id="nsk"><option value="">種別：現場</option><option value="work">種別：その他作業（倉庫・道具整備など）</option></select></div>
+     <label>常駐の現場：期間（任意）</label><div class="row"><input type="date" id="ns1"><span>〜</span><input type="date" id="ns2"></div>
+     <label>単発の現場：施工日（期間は空欄のままにします。1日だけの場合はこちら。複数日は追加後に指定）</label><div class="row"><input type="date" id="nsd"><button class="pri" onclick="addSite()">追加</button></div>`:'<div class="co">現場は右下の「＋」ボタンから登録できます（1次・2次どちらからも）。「更新」で最新を取得します。</div>'}</div>
+
+   ${tentCard(site1)}${doneCard(site1)}${holidayCard(site1)}
+
+   ${(!isPrime()&&S.role)||site1?`<div class="card"><h3>一括登録（いま動いている現場・作業員）</h3>
+   <div class="co">Excelの表をコピーして貼り付けるか、CSVファイルを選びます。同じ名前はスキップされるので、何度実行しても重複しません。</div>
+   ${!isPrime()&&S.role?`<label>作業員（1行に1人：氏名, 所属会社, 職種）※所属会社・職種は省略可。同じ苗字は「鈴木(達)」。職種に「人数枠」と書くと、会社名＋人数用の枠になります</label>
+   <textarea id="bt_w" rows="6" placeholder="鈴木(達),三次A工業,鳶&#10;鈴木(孝),,&#10;○○会社,,人数枠"></textarea>
+   <div class="row" style="margin-top:6px"><button onclick="$('#bf_w').click()">CSVファイルを選ぶ</button><button class="pri" style="flex:1" onclick="runBulk('w')">作業員を登録</button></div><input type="file" id="bf_w" accept=".csv,.txt" style="display:none" onchange="loadBulkFile('w',this.files[0])">`:''}
+   ${site1?`<label>現場（1行に1件：現場名, 開始日, 終了日, 種別, メモ, 施工日）※日付・種別・メモは省略可。常駐は開始日〜終了日、単発は開始・終了を空けて「施工日」に日付を空白区切りで入れます（常駐＋単発日の併用も可）。開始日と終了日が同じで施工日が空なら1日だけの単発。種別は「その他作業」「予定」（日付未確定）</label>
+   <textarea id="bt_s" rows="5" placeholder="西田工務店/青葉台,2026-12-08,2026-12-19,,スリム&#10;東山/緑ヶ丘,,,,柱スリム,2026-12-17 2026-12-21&#10;東倉庫,,,その他作業,段取り・道具整備&#10;南原/見晴台,,,予定,1月ごろ"></textarea>
+   <div class="row" style="margin-top:6px"><button onclick="$('#bf_s').click()">CSVファイルを選ぶ</button><button class="pri" style="flex:1" onclick="runBulk('s')">現場を登録</button></div><input type="file" id="bf_s" accept=".csv,.txt" style="display:none" onchange="loadBulkFile('s',this.files[0])">`:''}</div>`:''}
 
    ${isPrime()?`<div class="card noprint"><h3>配布用QRコード（初期設定の自動入力）</h3>
    <div class="co">QRを読み取ると、App keyとフォルダが自動で入ります。相手は「Dropboxに接続」を押すだけです。</div>
@@ -2721,14 +3357,14 @@ function vSet(){
 }
 function setRole(r){
   if(!r) return alert('会社名を入力してください');
-  S.role=r; S.view=r==='1次'?'day':'input';
+  S.role=r; S.view=r==='1次'?'day':'plan';
   if(!S.dbx.on) S.folder=r==='1次'?'/要員配置':'/'+r;
   if(r!=='1次') me(); save(); render(); pull();
 }
 function addSite(){
   const n=$('#ns').value.trim(); if(!n) return alert('現場名を入力してください');
-  const a=$('#ns1').value, b=$('#ns2').value; if(a&&b&&a>b) return alert('終了日が開始日より前です');
-  const s={id:uid(),name:n}; if(a) s.start=a; if(b) s.end=b;
+  const a=$('#ns1').value, b=$('#ns2').value, one=$('#nsd').value; if(a&&b&&a>b) return alert('終了日が開始日より前です');
+  const s={id:uid(),name:n}; if($('#nsk').value) s.kind='work'; if(a) s.start=a; if(b) s.end=b; if(one) s.dates=[one];
   S.sites.push(s); save(); schedulePush(); render();
 }
 function setSiteDate(id,k,v){
@@ -2737,6 +3373,96 @@ function setSiteDate(id,k,v){
   if(o&&e&&o>e){ alert('終了日が開始日より前です'); return render(); }
   if(v) s[k]=v; else delete s[k]; save(); schedulePush(); render();
 }
+/* ---------- 一括登録 ---------- */
+const splitLine=l=>l.split(/\t|,|，/).map(x=>x.trim());
+const nd=s=>{ if(!s) return ''; const m=s.match(/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})日?$/); return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):null; };
+const linesOf=t=>t.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+async function loadBulkFile(k,f){
+  if(!f) return; const b=await f.arrayBuffer(); let t;
+  try{ t=new TextDecoder('utf-8',{fatal:true}).decode(b); }catch(e){ t=new TextDecoder('shift_jis').decode(b); }
+  $('#bt_'+k).value=t.replace(/^﻿/,'');
+}
+function runBulk(k){
+  const t=($('#bt_'+k)||{}).value||''; const ls=linesOf(t);
+  if(!ls.length) return alert('貼り付けるか、CSVファイルを選んでください');
+  if(!confirm(ls.length+'行を登録します。よろしいですか？')) return;
+  let add=0, skip=0; const bad=[];
+  if(k==='w'){
+    const c=me();
+    ls.forEach((l,i)=>{ const [name,org='',trade='']=splitLine(l); if(!name||(i===0&&name==='氏名')) return;
+      if(trade==='人数枠'){ if(c.workers.some(w=>w.grp&&w.name===name)){ skip++; return; } c.workers.push({id:uid(),name,org:name,grp:true}); add++; return; }
+      if(c.workers.some(w=>!w.grp&&w.name===name&&(w.org||'')===org)){ skip++; return; }
+      c.workers.push({id:uid(),name,org,trade,leaveTotal:0}); add++; });
+    if(add) touch();
+  }else{
+    ls.forEach((l,i)=>{ const [name,s1='',s2='',kd='',memo='',dl='']=splitLine(l); if(!name||(i===0&&name==='現場名')) return;
+      if(S.sites.some(s=>s.name===name)){ skip++; return; }
+      const a=nd(s1), b=nd(s2); if(a===null||b===null){ bad.push((i+1)+'行目'); return; }
+      const ds=dl?dl.split(/[\s;；・|]+/).filter(Boolean).map(nd):[]; if(ds.some(x=>!x)){ bad.push((i+1)+'行目（施工日）'); return; }
+      const st={id:uid(),name};
+      if(a&&a===b&&!ds.length) st.dates=[a]; else { if(a) st.start=a; if(b) st.end=b; }
+      if(ds.length) st.dates=[...new Set(ds)].sort();
+      if(/^その他/.test(kd)) st.kind='work'; else if(/^予定/.test(kd)) st.tentative=true;
+      if(memo) st.memo=memo;
+      S.sites.push(st); add++; });
+    if(add){ save(); schedulePush(); }
+  }
+  render();
+  alert('登録：'+add+'件\n重複でスキップ：'+skip+'件'+(bad.length?'\n日付が読めず未登録：'+bad.join('、'):''));
+}
+/* 予定の現場（日付が未確定） */
+function setSiteMemo(id,v){ const s=site(id); if(!s) return; v=v.trim(); if(v) s.memo=v; else delete s.memo; save(); schedulePush(); }
+function tentCard(site1){
+  const l=S.sites.filter(s=>s.tentative);
+  return `<div class="card"><h3>予定の現場（日付が未確定）</h3><div class="co" style="margin-bottom:6px">「○月ごろ」など、日付が決まっていない現場を置いておく場所です。日入力の選択肢には出ません。決まったら「現場にする」を押します。</div>
+  ${l.map(s=>`<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px"><div class="row"><input value="${esc(s.name)}" ${site1?`onchange="renSite('${s.id}',this.value)"`:'disabled'}></div>
+   <div class="row" style="margin:0"><input value="${esc(s.memo||'')}" placeholder="メモ（例：1月ごろ）" ${site1?`onchange="setSiteMemo('${s.id}',this.value)"`:'disabled'}></div>
+   ${site1?`<div class="row" style="margin:6px 0 0"><button class="pri" style="flex:1" onclick="makeReal('${s.id}')">現場にする</button><button class="ng" onclick="delSite('${s.id}')">削除</button></div>`:''}</div>`).join('')||'<div class="co">なし</div>'}
+  ${site1?`<label>予定の現場を追加</label><div class="row"><input id="tn" placeholder="現場名"></div><div class="row"><input id="tm" placeholder="メモ（例：1月ごろ）"><button class="pri" onclick="addTent()">追加</button></div>`:''}</div>`;
+}
+function addTent(){
+  const n=$('#tn').value.trim(); if(!n) return alert('現場名を入力してください');
+  const s={id:uid(),name:n,tentative:true}, m=$('#tm').value.trim(); if(m) s.memo=m;
+  S.sites.push(s); save(); schedulePush(); render();
+}
+function makeReal(id){
+  const s=site(id); if(!s) return; delete s.tentative; save(); schedulePush(); render();
+  alert('現場として登録しました。上の「現場マスタ」で、期間または施工日を設定してください。');
+}
+function tentHtml(){
+  const l=S.sites.filter(s=>s.tentative); if(!l.length) return '';
+  return `<div class="card" style="background:#f7f9fb"><h3><span>予定の現場（日付未確定）</span><span class="cnt">${l.length}件</span></h3>${l.map(s=>`<div class="co" style="color:var(--txt);font-size:15px">・${esc(s.name)}${s.memo?` <span style="color:var(--sub)">${esc(s.memo)}</span>`:''}</div>`).join('')}</div>`;
+}
+function doneSite(id){
+  const s=site(id); if(!s) return;
+  const d=prompt('「'+s.name+'」の施工完了日を入力してください（形式 2026-12-25）。\n完了日より後は、選択肢と日別画面に出なくなります。過去の配置は残ります。',today());
+  if(d===null) return; if(!/^\d{4}-\d{2}-\d{2}$/.test(d.trim())) return alert('日付の形式が正しくありません（例：2026-12-25）');
+  s.doneAt=d.trim(); save(); schedulePush(); render();
+}
+function reopenSite(id){ const s=site(id); if(!s) return; delete s.doneAt; save(); schedulePush(); render(); }
+function doneCard(site1){
+  const l=S.sites.filter(s=>s.doneAt); if(!l.length) return '';
+  return `<div class="card"><h3>施工完了した現場</h3>${l.map(s=>`<div class="row" style="justify-content:space-between"><span><b>${esc(s.name)}</b> <span class="co">完了 ${md(s.doneAt)}</span></span>${site1?`<span><button onclick="reopenSite('${s.id}')">再開</button> <button class="ng" onclick="delSite('${s.id}')">削除</button></span>`:''}</div>`).join('')}</div>`;
+}
+function holidayCard(site1){
+  const hs=(S.holidays||[]).slice().sort((a,b)=>a.start.localeCompare(b.start));
+  return `<div class="card"><h3>休工日（夏季・冬季休暇など）</h3><div class="co" style="margin-bottom:6px">期間中は、対象の現場が配置の選択肢と日別画面に出ません。「全現場」は共通の休みです。</div>
+  ${hs.map(h=>`<div class="row" style="justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px"><div><b>${esc(h.name)}</b><br><span class="co">${md(h.start)}〜${md(h.end||h.start)}　${h.site?esc((site(h.site)||{name:'(削除済)'}).name):'全現場'}</span></div>${site1?`<button class="ng" onclick="delHoliday('${h.id}')">削除</button>`:''}</div>`).join('')||'<div class="co">未登録</div>'}
+  ${site1?`<label>休工日を追加</label><div class="row"><input id="hn" placeholder="名称（例：夏季休暇）"></div><div class="row"><input type="date" id="hs"><span>〜</span><input type="date" id="he"></div><div class="row"><select id="hsite"><option value="">全現場</option>${S.sites.filter(s=>!s.doneAt).map(s=>`<option value="${s.id}">${esc(s.name)}のみ</option>`).join('')}</select><button class="pri" onclick="addHoliday()">追加</button></div>`:''}</div>`;
+}
+function addHoliday(){
+  const name=$('#hn').value.trim()||'休工', a=$('#hs').value, b=$('#he').value||a;
+  if(!a) return alert('開始日を選んでください'); if(b<a) return alert('終了日が開始日より前です');
+  S.holidays=S.holidays||[]; S.holidays.push({id:uid(),name,start:a,end:b,site:$('#hsite').value});
+  save(); schedulePush(); render();
+}
+function delHoliday(id){ S.holidays=(S.holidays||[]).filter(h=>h.id!==id); save(); schedulePush(); render(); }
+function addSiteDate(id){
+  const s=site(id), v=($('#sd_'+id)||{}).value; if(!s||!v) return alert('施工日を選んでください');
+  s.dates=[...new Set([...(s.dates||[]),v])].sort(); save(); schedulePush(); render();
+}
+function delSiteDate(id,d){ const s=site(id); if(!s) return; s.dates=(s.dates||[]).filter(x=>x!==d); if(!s.dates.length) delete s.dates; save(); schedulePush(); render(); }
+function setUsed(id,v){ const s=site(id); if(!s) return; if(v) s.used=true; else delete s.used; save(); schedulePush(); render(); }
 function qrUrl(){
   const g=id=>(($(id)||{}).value||'').trim(), k=g('#qk'), r=g('#qr_r'), f=g('#qf');
   S.qr={k,r,f}; save();
@@ -2755,25 +3481,77 @@ function delSite(id){ if(!confirm('この現場を削除しますか？（配置
 function dbxOff(){ S.dbx.on=false; S.dbx.access=S.dbx.refresh=''; save(); render(); }
 function exportJ(){
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({sites:S.sites,companies:S.companies},null,1)],{type:'application/json'}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({sites:S.sites,holidays:S.holidays||[],companies:S.companies},null,1)],{type:'application/json'}));
   a.download='yoin-'+today()+'.json'; a.click();
 }
 function importJ(f){
   if(!f) return; const r=new FileReader();
-  r.onload=()=>{ try{ const j=JSON.parse(r.result); if(j.sites) S.sites=j.sites; if(j.companies) S.companies=j.companies; save(); render(); alert('読み込みました'); }catch(e){ alert('読み込めませんでした'); } };
+  r.onload=()=>{ try{ const j=JSON.parse(r.result); if(j.sites) S.sites=j.sites; if(j.holidays) S.holidays=j.holidays; if(j.companies) S.companies=j.companies; save(); render(); alert('読み込みました'); }catch(e){ alert('読み込めませんでした'); } };
   r.readAsText(f);
 }
+/* ダミーデータ：2次（山田工業）の作業員10名＋協力業者5社×5名、現場10件 */
+function buildDemo(){
+  if(S.dbx.on){ alert('Dropboxに接続中のため、ダミーデータは入れられません（本番のデータを守るため）。先に設定の「切断」を押してください。'); return false; }
+  const t=today(), D=n=>addDays(t,n), mk=o=>({id:uid(),...o});
+  S.sites=[
+    mk({name:'東建/北町',start:D(-20),end:D(30),memo:'S棟/N棟 柱・仕口'}),
+    mk({name:'中央組/南丘',start:D(-10),memo:'静岡'}),
+    mk({name:'西田/青葉台',start:D(-5),end:D(14),dates:[D(21)],memo:'スリム'}),
+    mk({name:'北成/学園前',start:D(-15),end:D(3)}),
+    mk({name:'港建設/第3ビル',start:D(4),end:D(30),memo:'免震PC'}),
+    mk({name:'東山/緑ヶ丘',dates:[D(2),D(6),D(7)],memo:'柱スリム'}),
+    mk({name:'青空/中央小',dates:[D(1)],memo:'マリオン'}),
+    mk({name:'南原/見晴台',tentative:true,memo:'1月ごろ'}),
+    mk({name:'中央倉庫',kind:'work',memo:'道具整備'}),
+    mk({name:'東倉庫',kind:'work',memo:'各現場段取り'})
+  ];
+  S.holidays=[{id:uid(),name:'冬期休暇',start:D(15),end:D(25),site:''}];
+  const own=['山田(太)|鳶','佐藤|鳶','鈴木(一)|土工','高橋|土工','伊藤|型枠','渡辺|型枠','中村|鳶','小林|土工','加藤|電工','吉田|土工'];
+  const orgs={'三次A工業':['田中(次)|鳶','松本|鳶','井上|土工','木村|土工','林|鳶'],'三次B建設':['清水|型枠','山口|型枠','斎藤|型枠','森|土工','阿部|土工'],'三次C組':['池田|鳶','橋本|鳶','山下|土工','石川|土工','前田|鳶'],'三次D工業':['藤田|内装','岡田|内装','後藤|内装','長谷川|内装','村上|内装'],'三次E興業':['近藤|電工','石井|電工','坂本|電工','遠藤|電工','青木|電工']};
+  const workers=[...own.map(x=>({id:uid(),name:x.split('|')[0],trade:x.split('|')[1],org:'',leaveTotal:20}))];
+  Object.entries(orgs).forEach(([o,l])=>l.forEach(x=>workers.push({id:uid(),name:x.split('|')[0],trade:x.split('|')[1],org:o,leaveTotal:0})));
+  const S0=S.sites, W=workers;
+  const crew={0:[0,1,2,10,11,15],1:[3,4,16,17,20],2:[5,12,21,22,25],3:[6,13,26,30],4:[7,18,27],5:[8,23,31],6:[9,24],8:[14,32],9:[19,33]};
+  const c={workers:W,assign:{},fixed:{},notes:{},status:{},ake:{},updated:Date.now()};
+  Object.entries(crew).forEach(([i,l])=>{ c.fixed[S0[i].id]=l.map(k=>W[k].id); });
+  for(let n=-4;n<=8;n++){
+    const d=D(n), wd=parse(d).getDay(); if(wd===0||wd===6) continue;
+    c.assign[d]={};
+    Object.entries(crew).forEach(([i,l])=>{ const s=S0[i]; if(!siteActive(s,d)) return; l.forEach(k=>{ if(k===25&&n<0) return; c.assign[d][W[k].id]=s.id; }); });
+  }
+  // 今日・明日の例：年休、休み、午前午後の分け、空け＋備考、備考、確定済みの日
+  c.assign[t][W[1].id]=LEAVE; c.assign[D(1)]&&(c.assign[D(1)][W[1].id]=LEAVE);
+  c.assign[t][W[11].id]=OFF;
+  c.assign[t][W[2].id]={a:S0[0].id,p:S0[2].id};
+  c.notes[t]={[S0[2].id]:'柱スリム 搬入あり',[S0[8].id]:'道具整備'};
+  if(c.assign[D(1)]) Object.keys(c.assign[D(1)]).forEach(id=>{ if(c.assign[D(1)][id]===S0[3].id) delete c.assign[D(1)][id]; });
+  c.ake[D(1)]={[S0[3].id]:true};
+  c.status[D(-1)]='fixed';
+  S.companies={'山田工業':c};
+  S.role='山田工業'; S.view='plan'; S.date=t; S.week=monday(t); S.sq=''; S.cq=''; S.cof=''; S.q=''; S.fo='';
+  delete S.sitesSig; delete S.sitesUpdated;
+  save(); render(); return true;
+}
 function demo(){
-  if(!confirm('現在のデータをサンプルデータで置き換えます。よろしいですか？')) return;
-  S.sites=['A ビル新築','B マンション改修','C 工場増築'].map(n=>({id:uid(),name:n}));
-  const names={'山田工業':['山田太郎|鳶','佐藤健|鳶','鈴木一郎|土工','高橋誠|土工'],'田中組':['田中次郎|型枠','伊藤大輔|型枠','渡辺剛|型枠'],'北斗電工':['小林守|電工','加藤光|電工']};
-  S.companies={}; const w0=monday(today());
-  Object.entries(names).forEach(([co,l])=>{
-    const c={workers:l.map(x=>({id:uid(),name:x.split('|')[0],trade:x.split('|')[1]})),assign:{},updated:Date.now()};
-    for(let i=0;i<7;i++){ const d=addDays(w0,i); c.assign[d]={}; c.workers.forEach(w=>{ if(i===6) c.assign[d][w.id]=OFF; else if(Math.random()<.85) c.assign[d][w.id]=S.sites[Math.floor(Math.random()*3)].id; }); }
-    S.companies[co]=c;
-  });
-  if(!S.role){S.role='山田工業';S.view='input'} save(); render();
+  if(!confirm('現在のデータを、ダミーデータ（2次の作業員10名＋協力業者5社×5名、現場10件）で置き換えます。よろしいですか？')) return;
+  buildDemo();
+}
+
+/* スマホ確認用QR：パソコンの start_phone.bat で起動しているときはLANのURL、公開先で開いているときはそのURL */
+async function drawDemoQR(){
+  const box=$('#dqr'); if(!box) return;
+  if(location.protocol==='file:'){ box.innerHTML='<div class="warn">ファイルを直接開いているため、スマホ用のQRは作れません。フォルダの start_phone.bat をダブルクリックして起動してください。</div>'; return; }
+  let info=null; try{ const r=await fetch('/__lan',{cache:'no-store'}); if(r.ok) info=await r.json(); }catch(e){}
+  if(!$('#dqr')) return;
+  let urls;
+  if(info){
+    if(!info.lan||!info.ips.length){ box.innerHTML='<div class="warn">いまはこのパソコンだけで動いています。スマホで試すには、フォルダの <b>start_phone.bat</b> をダブルクリックして起動し直してください。</div>'; return; }
+    urls=info.ips.map(ip=>'http://'+ip+':'+info.port+'/?demo=1');
+  }else urls=[location.origin+location.pathname+'?demo=1'];
+  try{
+    box.innerHTML=urls.map((u,i)=>{ const q=qrcode(0,'M'); q.addData(u); q.make(); return `<div style="margin-bottom:10px"><div style="max-width:240px">${q.createSvgTag({cellSize:4,margin:4,scalable:true})}</div><div class="co" style="word-break:break-all">${esc(u)}</div></div>`; }).join('')
+      +(info?'<div class="co">スマホをこのパソコンと同じネットワーク（同じWi-Fi、またはデザリング）につないで、カメラで読み取ってください。QRが複数あるときは、読み取れたものを使います。</div>':'<div class="co">スマホのカメラで読み取ってください。</div>');
+  }catch(e){ box.innerHTML='<div class="warn">QRを作れませんでした：'+esc(e.message)+'</div>'; }
 }
 
 /* ---------- init ---------- */
@@ -2792,6 +3570,8 @@ $('#syncBtn').onclick=()=>S.dbx.on?pull():alert('設定でDropboxに接続して
     S.view='set'; save(); history.replaceState(null,'',D.redirect());
     setTimeout(()=>alert('設定を読み込みました。内容を確認して「Dropboxに接続」を押してください。'),300);
   }
+  if(P.get("demo")){ if(!S.role||(!S.dbx.on&&confirm("いまのデータを、ダミーデータで置き換えますか？"))) buildDemo(); history.replaceState(null,"",location.pathname); }
+  if(P.get("go")){ S.view=P.get("go"); history.replaceState(null,"",location.pathname); }
   render(); if(S.dbx.on) pull();
 })();
 </script>
