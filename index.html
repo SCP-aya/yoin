@@ -115,7 +115,7 @@ td.rp{text-align:left;vertical-align:middle;padding:2px 5px}
 tr:has(>td.rp)>td.nm{white-space:nowrap;font-size:13px}
 td.rp label{display:flex;gap:3px;align-items:center;font-size:13px;margin:0;color:var(--txt)}
 td.rp input{width:22px;min-height:22px;flex:none;padding:0}
-.hdadd input{flex:1;min-width:0}.hdadd button{flex:none}.xrow{max-width:420px}.xrow select{flex:1;min-width:0}
+.hdadd input{flex:1;min-width:0}.hdadd button{flex:none}.phs{width:auto;flex:none}select.smd{width:auto;flex:none}.xrow{max-width:420px}.xrow select{flex:1;min-width:0}
 td.rp.late{background:#fdecef}td.rp.done{background:#e6f6ee}
 .mvb{display:block;width:100%;margin-bottom:8px;font-weight:700;min-height:48px}.mvb small{font-weight:400;margin-left:8px;color:var(--sub)}
 .mvb.on{background:#333;color:#fff;border-color:#333}.mvb.on small{color:#ddd}
@@ -2859,7 +2859,7 @@ function shiftWeek(n){ S.week=addDays(S.week,n); save(); render(); }
 function pick(wid,date){
   const w=me().workers.find(x=>x.id===wid), cur=(me().assign[date]||{})[wid];
   if(leaveStop(w,date)) return;
-  const avail=S.sites.filter(s=>siteActive(s,date)||inSite(cur,s.id)||akeSet(s.id,date));
+  const avail=S.sites.filter(s=>siteActive(s,date)||inSite(cur,s.id)||akeSet(s.id,date)).sort(kindSort);
   const gr=w.grp?`<label>人数</label><div class="row"><button onclick="$('#gn').value=Math.max(1,+$('#gn').value-1)">－</button><input id="gn" type="number" inputmode="numeric" min="1" style="text-align:center" value="${cur&&cur.n||1}"><button onclick="$('#gn').value=+$('#gn').value+1">＋</button></div><label>現場</label>`:'';
   const mv=!!(cur&&cur.mv), mvBtn=w.grp||!avail.length?'':`<button id="mvb" class="mvb${mv?' on':''}" onclick="tglMv()">🚚 移動<small>押してから行き先を選ぶ</small></button>`;
   modal(`<h4>${esc(w.name)}　${md(date)}(${WD[parse(date).getDay()]})</h4>${gr}${mvBtn}<div class="opts">`+
@@ -2941,7 +2941,7 @@ function saveWorker(id){
 /* 固定メンバー */
 function editFixed(sid){
   const c=me(); c.fixed=c.fixed||{};
-  if(!sid) return modal(`<h4>固定メンバーを設定する現場</h4><div class="opts">${S.sites.map(s=>`<button style="background:${siteColor(s.id)}" onclick="editFixed('${s.id}')">${esc(s.name)}<br><small>${(c.fixed[s.id]||[]).length}名</small></button>`).join('')||'<div class="co">現場が未登録です</div>'}</div><div class="row" style="margin-top:12px"><button style="flex:1" onclick="closeM()">閉じる</button></div>`);
+  if(!sid) return modal(`<h4>固定メンバーを設定する現場</h4><div class="opts">${S.sites.filter(s=>!s.doneAt).sort(kindSort).map(s=>`<button style="background:${siteColor(s.id)}" onclick="editFixed('${s.id}')">${esc(s.name)}<br><small>${(c.fixed[s.id]||[]).length}名</small></button>`).join('')||'<div class="co">現場が未登録です</div>'}</div><div class="row" style="margin-top:12px"><button style="flex:1" onclick="closeM()">閉じる</button></div>`);
   const sel=new Set(c.fixed[sid]||[]);
   const ws=c.workers.filter(w=>!w.grp).sort((a,b)=>(a.org||'').localeCompare(b.org||'','ja'));
   modal(`<h4>${esc(site(sid).name)} の固定メンバー</h4><input id="fq" type="search" placeholder="🔍 氏名・会社名で検索" oninput="fixFilter()">
@@ -3169,7 +3169,11 @@ function setAke(sid,d,on){
   }else if(sunAke(site(sid),d)) c.ake[d][sid]=false; else delete c.ake[d][sid];
   markChange(d); touch(); render();
 }
-const kindSort=(a,b)=>(a.kind==='work')-(b.kind==='work');
+/* 状態：選んでいなければ開始日で判定する */
+const phaseOf=s=>s.doneAt?'end':s.phase?(s.phase==='pre'?'pre':'now'):(siteSpan(s).first||'')>today()?'pre':'now';
+const kindSort=(a,b)=>(a.kind==='work')-(b.kind==='work')||(phaseOf(a)==='pre')-(phaseOf(b)==='pre');
+const phaseSel=(s,on,cls)=>`<select class="${cls||''}" aria-label="現場の状態" ${on?'':'disabled'} onchange="setPhase('${s.id}',this.value)">${[['now','施工中'],['pre','施工前'],['end','施工完了']].map(([v,l])=>`<option value="${v}" ${phaseOf(s)===v?'selected':''}>${l}</option>`).join('')}</select>`;
+function setPhase(id,v){ const s=site(id); if(!s) return; if(v==='end'){ doneSite(id); render(); return; } delete s.doneAt; s.phase=v; save(); schedulePush(); render(); }
 const secHd=(l,i)=>l[i].kind==='work'&&(i===0||l[i-1].kind!=='work')?'<div class="sec">その他作業</div>':'';
 function setNote(sid,d,v){
   const c=me(); c.notes=c.notes||{}; c.notes[d]=c.notes[d]||{};
@@ -3496,6 +3500,7 @@ function siteGroup(s){
   if(s.tentative) return 'tent';
   const t=today(), sp=siteSpan(s);
   if(s.doneAt) return 'end';
+  if(s.phase) return s.phase==='pre'?'soon':'now';
   if(sp.last&&!sp.open&&sp.last<t) return 'end';
   if(sp.first&&sp.first>t) return 'soon';
   return 'now';
@@ -3518,8 +3523,7 @@ function siteCard(s){
   const btns=[btn('追記・変更',`openQuick('site','${s.id}')`),
     own&&!s.doneAt?btn(fx.length?`作業員を決める（${fx.length}名）`:'作業員を決める',`editFixed('${s.id}')`):'',
     own&&fx.length&&!s.tentative&&!s.doneAt?btn('予定日に配置',`placeFixedAll('${s.id}')`,'pri'):'',
-    g==='now'&&!s.doneAt&&!s.tentative?btn('施工完了',`doneSite('${s.id}')`):'',
-    s.doneAt?btn('再開',`reopenSite('${s.id}')`):''].filter(Boolean).join('');
+    s.tentative?'':phaseSel(s,canEdit()||(isPrime()&&!S.dbx.on),'phs')].filter(Boolean).join('');
   return `<div class="card" style="border-left:6px solid ${siteColor(s.id)}"><h3><span>${esc(s.name)}</span><span class="cnt">${tag}</span></h3>
     ${siteLine(s)?`<div class="co" style="color:var(--txt)">${esc(siteLine(s))}</div>`:''}${s.memo?`<div class="co">📝 ${esc(s.memo)}</div>`:''}
     ${fx.length?`<div class="co" style="margin-top:4px">あらかじめ決めた作業員：<b style="color:var(--txt)">${esc(fx.join('、'))}</b></div>`:(own&&!s.doneAt?'<div class="co" style="margin-top:4px">作業員は未定です</div>':'')}
@@ -3527,12 +3531,12 @@ function siteCard(s){
 }
 function siteListBody(){
   const q=(S.sq||'').toLowerCase().split(/[\s,、，　]+/).filter(Boolean);
-  const l=S.sites.filter(s=>!q.length||q.some(x=>siteHay(s).includes(x)));
+  const l=S.sites.filter(s=>!s.doneAt&&(!q.length||q.some(x=>siteHay(s).includes(x))));
   const G={tent:[],now:[],soon:[],end:[]}; l.forEach(s=>G[siteGroup(s)].push(s));
   const firstOf=s=>siteSpan(s).first||'9999';
   G.soon.sort((a,b)=>firstOf(a).localeCompare(firstOf(b))); G.now.sort(kindSort); G.end.sort((a,b)=>(b.doneAt||siteSpan(b).last||'').localeCompare(a.doneAt||siteSpan(a).last||''));
   const sec=(title,arr,hint,fold)=>{ if(!arr.length) return ''; const inner=arr.map(siteCard).join(''); return fold?`<details style="margin-top:10px"><summary style="font-weight:700;padding:8px 2px;cursor:pointer">${title}（${arr.length}件）</summary>${inner}</details>`:`<div style="margin:14px 0 6px;font-weight:700;font-size:17px">${title}（${arr.length}件）${hint?`<span class="co" style="font-weight:400;margin-left:6px">${hint}</span>`:''}</div>${inner}`; };
-  return (sec('施工中',G.now,'今日が期間内・施工日・常時の現場')+sec('これから（開始前）',G.soon,'開始日が近い順')+sec('予定（日付未定）',G.tent,'日付が決まったら「追記・変更」で現場にします')+sec('終了・施工完了',G.end,'',true))||'<div class="empty">該当する現場がありません</div>';
+  return (sec('施工中',G.now,'今日が期間内・施工日・常時の現場')+sec('これから（開始前）',G.soon,'開始日が近い順')+sec('予定（日付未定）',G.tent,'日付が決まったら「追記・変更」で現場にします')+sec('期間が過ぎた現場',G.end,'',true))||'<div class="empty">該当する現場がありません</div>';
 }
 function vSites(){
   return `<div class="row"><input id="sq" type="search" placeholder="🔍 現場名・メモで検索（複数可）" value="${esc(S.sq||'')}" oninput="S.sq=this.value;$('#sl').innerHTML=siteListBody()"><button class="pri" onclick="openQuick('site')">＋ 登録</button></div>
@@ -3691,7 +3695,7 @@ function tglSm(id){ S.smSites=S.smSites||{}; if(S.smSites[id]) delete S.smSites[
 function smRow(s,site1){
   const open=!!(S.smSites||{})[s.id];
   return `<div class="sm1" data-sid="${s.id}" style="border-left:6px solid ${siteColor(s.id)}">
-    <div class="smt"><button type="button" class="smh" aria-expanded="${open}" onclick="tglSm('${s.id}')">${open?'▾':'▸'} ${esc(s.name)}${siteType(s)?` <small>${siteType(s)}</small>`:''}</button>${site1?`<button class="smd" onclick="doneSite('${s.id}')">施工完了</button>`:''}
+    <div class="smt"><button type="button" class="smh" aria-expanded="${open}" onclick="tglSm('${s.id}')">${open?'▾':'▸'} ${esc(s.name)}${siteType(s)?` <small>${siteType(s)}</small>`:''}</button>${phaseSel(s,site1,'smd')}
     <div class="smp"><span class="co">期間</span><input type="date" aria-label="開始日" value="${s.start||''}" ${site1?`onchange="setSiteDate('${s.id}','start',this.value)"`:'disabled'}><span>〜</span><input type="date" aria-label="終了日" value="${s.end||''}" ${site1?`onchange="setSiteDate('${s.id}','end',this.value)"`:'disabled'}></div></div>
     ${open?`${site1?`<label>元請名（正式名称）</label><input value="${esc(s.moto||'')}" onchange="setSiteField('${s.id}','moto',this.value)"><label>現場名（正式名称）</label><input value="${esc(s.full||s.name)}" onchange="renSite('${s.id}',this.value)"><label>現場の略称（任意）</label><input value="${esc(s.short||'')}" onchange="setSiteField('${s.id}','short',this.value)"><label>現場情報</label><input value="${esc(s.memo||'')}" placeholder="工種・注意点など" onchange="setSiteMemo('${s.id}',this.value)">`:(s.memo?`<div class="co">${esc(s.memo)}</div>`:'')}
     <label>単発の施工日</label><div class="chips" style="margin-top:2px">${(s.dates||[]).map(d=>`<span class="chip">${md(d)}${site1?` <a style="color:var(--ng);padding:0 4px;cursor:pointer" onclick="delSiteDate('${s.id}','${d}')">✕</a>`:''}</span>`).join('')||'<span class="co">なし</span>'}</div>
@@ -3716,7 +3720,7 @@ function vSet(){
 
    <details class="card fold" ${S.smOpen?'open':''} ontoggle="S.smOpen=this.open;save()"><summary><h3>現場マスタ${isPrime()?'（1次が管理・協力会社へ自動共有）':''}</h3></summary>
    <div class="co" style="margin-bottom:6px">・常駐の現場：期間（開始日〜終了日）を入れます。期間なしは常時表示です。<br>・単発の現場：期間は入れず、施工日だけを日付で指定します（複数日も可）。指定した日だけ選べます。<br>・常駐の現場が終盤に単発になる場合：期間の終了日を最後の常駐日にして、そのあとの施工日を追加します（期間と施工日は併用できます）。</div>
-   ${S.sites.filter(s=>!s.doneAt&&!s.tentative).map(s=>smRow(s,site1)).join('')||'<div class="co">未登録</div>'}
+   ${S.sites.filter(s=>!s.doneAt&&!s.tentative).sort(kindSort).map(s=>smRow(s,site1)).join('')||'<div class="co">未登録</div>'}
    ${site1?`<label>現場を追加</label><div class="row"><input id="ns" placeholder="新しい現場名／作業名"></div>
      <label>常駐の現場：期間（任意）</label><div class="row"><input type="date" id="ns1"><span>〜</span><input type="date" id="ns2"></div>
      <label>単発の現場：施工日（期間は空欄のままにします。1日だけの場合はこちら。複数日は追加後に指定）</label><div class="row"><input type="date" id="nsd"><button class="pri" onclick="addSite()">追加</button></div>`:'<div class="co">現場は右下の「＋」ボタンから登録できます（1次・2次どちらからも）。「更新」で最新を取得します。</div>'}</details>
@@ -3829,10 +3833,10 @@ function doneSite(id){
   if(d===null) return; if(!/^\d{4}-\d{2}-\d{2}$/.test(d.trim())) return alert('日付の形式が正しくありません（例：2026-12-25）');
   s.doneAt=d.trim(); save(); schedulePush(); render();
 }
-function reopenSite(id){ const s=site(id); if(!s) return; delete s.doneAt; save(); schedulePush(); render(); }
+function reopenSite(id){ const s=site(id); if(!s) return; delete s.doneAt; s.phase='now'; save(); schedulePush(); render(); }
 function doneCard(site1){
   const l=S.sites.filter(s=>s.doneAt); if(!l.length) return '';
-  return `<div class="card"><h3>施工完了した現場</h3>${l.map(s=>`<div class="row" style="justify-content:space-between"><span><b>${esc(s.name)}</b> <span class="co">完了 ${md(s.doneAt)}</span></span>${site1?`<span><button onclick="reopenSite('${s.id}')">再開</button> <button class="ng" onclick="delSite('${s.id}')">削除</button></span>`:''}</div>`).join('')}</div>`;
+  return `<details class="card fold"><summary><h3>施工完了した現場（${l.length}件）</h3></summary>${l.map(s=>`<div class="row" style="justify-content:space-between"><span><b>${esc(s.name)}</b> <span class="co">完了 ${md(s.doneAt)}</span></span>${site1?`<span><button onclick="reopenSite('${s.id}')">再開</button> <button class="ng" onclick="delSite('${s.id}')">削除</button></span>`:''}</div>`).join('')}</details>`;
 }
 /* 休工日：現場ごとに期間を登録する（以前の「全現場」の登録が残っていれば一緒に出して消せる） */
 function holidayCard(site1){
@@ -4101,7 +4105,7 @@ function hopeMemo(h){
   const gap=h.memo.map(v=>`${h.blocks[v.i]?esc(h.blocks[v.i])+'：':''}${v.h?'<b>搬</b> ':''}${esc(v.m)}${v.n?'（'+esc(v.n)+'）':''}`);
   return (h.num||h.x||gap.length)?`<div class="co">希望 <b>${esc(hopeText(h)||'-')}</b>${gap.length?'　'+gap.join('／'):''}</div>`:'';
 }
-function hopeSite(){ const l=S.sites.filter(s=>s.kind!=='work'&&!s.doneAt); return l.find(s=>s.id===S.hsite)||l[0]; }
+function hopeSite(){ const l=S.sites.filter(s=>s.kind!=='work'&&!s.doneAt).sort(kindSort); return l.find(s=>s.id===S.hsite)||l[0]; }
 function monthDays(m){ const out=[]; for(let d=m+'-01';d.startsWith(m);d=addDays(d,1)) out.push(d); return out; }
 function shiftMonth(n){ const [y,m]=(S.month||today().slice(0,7)).split('-').map(Number), t=new Date(y,m-1+n,1); S.month=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0'); save(); render(); }
 function setBlocks(sid,v){ const s=site(sid); if(!s) return; const l=v.split(/[,、，\s　]+/).filter(Boolean); if(l.length) s.blocks=l; else delete s.blocks; save(); schedulePush(); render(); }
@@ -4140,7 +4144,7 @@ function vHope(){
       ${sub?`<div class="co sr2" title="${sub}">${sub}</div>`:''}</div>`;
   });
   const srh='<div class="srh"><span>日</span><span>空け</span><span>希望人工</span><span>備考</span></div>';
-  return `<div class="row"><select aria-label="現場" onchange="S.hsite=PV.planSid=this.value;save();render()">${S.sites.filter(x=>x.kind!=='work'&&!x.doneAt).map(x=>`<option value="${x.id}" ${x.id===s.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>${isPC()&&!prime?`<button onclick="openPdf('${s.id}')">📄 DropBox(PDF)</button>`:''}</div>
+  return `<div class="row"><select aria-label="現場" onchange="S.hsite=PV.planSid=this.value;save();render()">${S.sites.filter(x=>x.kind!=='work'&&!x.doneAt).sort(kindSort).map(x=>`<option value="${x.id}" ${x.id===s.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>${isPC()&&!prime?`<button onclick="openPdf('${s.id}')">📄 DropBox(PDF)</button>`:''}</div>
   <div class="bar"><button onclick="shiftMonth(-1)">◀</button><div class="t">${m.replace('-','年')}月のスケジュール</div><button onclick="shiftMonth(1)">▶</button></div>
   <div class="srs"><div>${srh}${cells.slice(0,16).join('')}</div><div>${srh}${cells.slice(16).join('')}</div></div>`;
 }
@@ -4383,7 +4387,7 @@ async function pdfBrowse(path){
   wrap('vHope',(o,t,a)=>{ setTimeout(pdfFollow,0); return o.apply(t,a)+holidayCard(canEdit()||(isPrime()&&!S.dbx.on)); });
   wrap('vDay',(o,t,a)=>(isPrime()?teamBar():'')+o.apply(t,a));
   wrap('vSet',(o,t,a)=>adminLocked()?lockedSettings(o.apply(t,a)):adminCard()+editorCard()+o.apply(t,a));
-  ['setAke','setNote','noteDone','chkSlot','openPicker','commitPicker','pkGroup','pkMv','placeFixed','placeFixedAll','editFixed','saveFixed','pick','setA','setSplit','copyPrev','editWorker','editGroup','saveWorker','saveGroup','delWorker','toggleStatus','setRep','openQuick','qSaveSite','qDelSite','qSaveWorker','qSaveWorkerEdit','qSaveLeave','addSite','setSiteDate','addSiteDate','delSiteDate','setSiteMemo','setKind','setUsed','renSite','delSite','doneSite','reopenSite','runBulk','loadBulkFile','importJ','addTent','makeReal','addHoliday','delHoliday','setPlan','setHope','cycleHope','setBlocks']
+  ['setAke','setNote','noteDone','chkSlot','openPicker','commitPicker','pkGroup','pkMv','placeFixed','placeFixedAll','editFixed','saveFixed','pick','setA','setSplit','copyPrev','editWorker','editGroup','saveWorker','saveGroup','delWorker','toggleStatus','setRep','openQuick','qSaveSite','qDelSite','qSaveWorker','qSaveWorkerEdit','qSaveLeave','addSite','setSiteDate','addSiteDate','delSiteDate','setSiteMemo','setKind','setUsed','renSite','delSite','doneSite','reopenSite','runBulk','loadBulkFile','importJ','addTent','makeReal','addHoliday','delHoliday','setPhase','setPlan','setHope','cycleHope','setBlocks']
     .forEach(n=>{ if(typeof window[n]==='function') wrap(n,(o,t,a)=>{ if(!canEdit()&&!(isPrime()&&!S.dbx.on)){ alert(VIEWONLY); return; } return o.apply(t,a); }); });
 })();
 
