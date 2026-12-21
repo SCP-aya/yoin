@@ -3705,7 +3705,7 @@ function abbrCard(){
 function setAbbrName(i,v){ const n=abbrNames()[i]; if(!n) return; S.abbr=S.abbr||{}; v=v.trim(); if(v) S.abbr[n]=v; else delete S.abbr[n]; relabel(); touch(); const y=window.scrollY; render(); window.scrollTo(0,y); }
 function vSet(){
   const known=Object.keys(S.companies).filter(c=>c!=='1次');
-  const site1=isPrime()||!S.dbx.on;
+  const site1=isPrime()||!S.dbx.on||canEdit(); /* 会社側の編集する人も、現場を登録・変更できる */
   return `${!S.role?`<div class="card" style="border:2px solid var(--pri)"><h3>まず試してみる</h3><div class="co" style="margin-bottom:8px">ダミーの現場・作業員を入れて、2次の担当者（山田工業）として操作できます。本番のデータには影響しません。</div><button class="pri" style="width:100%" onclick="demo()">ダミーデータで試す</button></div>`:''}
   <div class="card"><h3>この端末の立場</h3>
    <div class="row"><button class="${isPrime()?'pri':''}" style="flex:1" onclick="setRole('1次')">1次（自社・閲覧）</button></div>
@@ -3786,6 +3786,7 @@ function runBulk(k){
   let add=0, skip=0; const bad=[];
   /* 1行目が見出しなら、その並びで読む（なければ決まった順） */
   const head=splitLine(ls[0]), hasHead=head.includes(k==='w'?'氏名':'現場名');
+  if(!hasHead&&head.includes(k==='w'?'現場名':'氏名')) return alert(k==='w'?'これは現場のCSVです。下の「現場を登録」の欄で読み込んでください。何も登録していません。':'これは作業員のCSVです。上の「作業員を登録」の欄で読み込んでください。何も登録していません。');
   const cols=hasHead?head:(k==='w'?['氏名','所属会社','区分']:['現場名','開始日','終了日','種別','メモ','施工日']);
   const rec=l=>{ const v=splitLine(l), o={}; cols.forEach((c,i)=>o[c]=v[i]||''); return o; };
   const setAbbr=(full,short)=>{ if(full&&short&&short!==full){ S.abbr=S.abbr||{}; S.abbr[full]=short; } };
