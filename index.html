@@ -2784,7 +2784,7 @@ function render(){
   renderNav();
   document.body.classList.toggle('vplan',S.view==='plan'); document.body.dataset.v=S.view;
   $('#app').innerHTML=({plan:vPlan,input:vInput,day:vDay,week:vWeek,sum:vSum,rep:vRep,sites:vSites,set:vSet,hope:vHope,log:vLog})[S.view]();
-  if(S.view==='set'){ drawQR(); drawDemoQR(); }
+  if(S.view==='set'){ drawQR(); drawRealQR(); }
   $('#fab').style.display=S.role&&canEdit()?'block':'none';
   if(!canEdit()&&['input','rep','sites'].includes(S.view)) $('#app').querySelectorAll('input:not([type=search]),textarea').forEach(e=>e.disabled=true);
 }
@@ -3873,13 +3873,13 @@ function setAbbrName(i,v){ const n=abbrNames()[i]; if(!n) return; S.abbr=S.abbr|
 function vSet(){
   const known=Object.keys(S.companies).filter(c=>c!=='1次');
   const site1=isPrime()||!S.dbx.on||canEdit(); /* 会社側の編集する人も、現場を登録・変更できる */
-  return `${!S.role?`<div class="card" style="border:2px solid var(--pri)"><h3>まず試してみる</h3><div class="co" style="margin-bottom:8px">ダミーの現場・作業員を入れて、2次の担当者（山田工業）として操作できます。本番のデータには影響しません。</div><button class="pri" style="width:100%" onclick="demo()">ダミーデータで試す</button></div>`:''}
+  return `
   <div class="card"><h3>この端末の立場</h3>
    <div class="row"><button class="${isPrime()?'pri':''}" style="flex:1" onclick="setRole('1次')">1次（自社・閲覧）</button></div>
    <label>協力会社として入力する場合は会社名を入力</label>
    <div class="row"><input id="co" list="cl" placeholder="例：山田工業" value="${isPrime()?'':esc(S.role)}"><datalist id="cl">${known.map(k=>`<option value="${esc(k)}">`).join('')}</datalist><button class="pri" onclick="setRole($('#co').value.trim())">決定</button></div></div>
 
-   <div class="card noprint"><h3>スマホでダミーを試す（QR）</h3><div class="co" style="margin-bottom:6px">スマホのカメラで読み取ると、ダミーデータ入りで開きます（本番のデータには影響しません）。</div><div id="dqr"><div class="co">準備中…</div></div></div>
+   <div class="card noprint"><h3>スマホで本番を開く（QR）</h3><div class="co" style="margin-bottom:6px">スマホのカメラで読み取ると、本番のアプリが開きます。PCと同じURLです。携帯では、開いたあとに「Dropboxに接続」を押して、この端末の立場と使う人を選びます。</div><div id="rqr"></div><input id="rqu" readonly style="font-size:12px;margin-top:6px"><div class="row" style="margin-top:6px"><button style="flex:1" onclick="navigator.clipboard&&navigator.clipboard.writeText($('#rqu').value);this.textContent='コピーしました'">URLをコピー</button></div></div>
 
    <details class="card fold" ${S.smOpen?'open':''} ontoggle="S.smOpen=this.open;save()"><summary><h3>現場マスタ${isPrime()?'（1次が管理・協力会社へ自動共有）':''}</h3></summary>
    <div class="co" style="margin-bottom:6px">・常駐の現場：期間（開始日〜終了日）を入れます。期間なしは常時表示です。<br>・単発の現場：期間は入れず、施工日だけを日付で指定します（複数日も可）。指定した日だけ選べます。<br>・常駐の現場が終盤に単発になる場合：期間の終了日を最後の常駐日にして、そのあとの施工日を追加します（期間と施工日は併用できます）。</div>
@@ -3916,7 +3916,7 @@ function vSet(){
     <div class="row" style="margin-top:8px"><button class="pri" style="flex:1" onclick="S.dbx.key=$('#dk').value.trim();S.folder=$('#df').value.trim();save();D.login()">Dropboxに接続</button></div>`}</div>
    ${pdfCard()}
 
-   <div class="card"><h3>データ</h3><div class="row"><button onclick="exportJ()">書き出し</button><button onclick="$('#imp').click()">読み込み</button><button onclick="demo()">サンプルデータ</button></div>
+   <div class="card"><h3>データ</h3><div class="row"><button onclick="exportJ()">書き出し</button><button onclick="$('#imp').click()">読み込み</button></div>
    <input type="file" id="imp" accept=".json" style="display:none" onchange="importJ(this.files[0])"></div>`;
 }
 function setRole(r){
@@ -4049,74 +4049,13 @@ function importJ(f){
   r.onload=()=>{ try{ const j=JSON.parse(r.result); if(j.sites) S.sites=j.sites; if(j.holidays) S.holidays=j.holidays; if(j.companies) S.companies=j.companies; save(); render(); alert('読み込みました'); }catch(e){ alert('読み込めませんでした'); } };
   r.readAsText(f);
 }
-/* ダミーデータ：2次（山田工業）の作業員10名＋協力業者5社×5名、現場10件 */
-function buildDemo(){
-  if(S.dbx.on){ alert('Dropboxに接続中のため、ダミーデータは入れられません（本番のデータを守るため）。先に設定の「切断」を押してください。'); return false; }
-  const t=today(), D=n=>addDays(t,n), mk=o=>({id:uid(),...o});
-  S.sites=[
-    mk({name:'東建/北町',start:D(-20),end:D(30),memo:'A棟/B棟 柱・仕口'}),
-    mk({name:'中央組/南丘',start:D(-10),memo:'外壁足場'}),
-    mk({name:'西田/青葉台',start:D(-5),end:D(14),dates:[D(21)],memo:'小梁'}),
-    mk({name:'北成/学園前',start:D(-15),end:D(3)}),
-    mk({name:'港建設/第3ビル',start:D(4),end:D(30),memo:'基礎PC'}),
-    mk({name:'東山/緑ヶ丘',dates:[D(2),D(6),D(7)],memo:'柱建て'}),
-    mk({name:'青空/中央小',dates:[D(1)],memo:'外壁'}),
-    mk({name:'南原/見晴台',tentative:true,memo:'1月ごろ'}),
-    mk({name:'中央倉庫',kind:'work',memo:'工具点検'}),
-    mk({name:'東倉庫',kind:'work',memo:'資材の整理'})
-  ];
-  S.holidays=[{id:uid(),name:'休工',start:D(15),end:D(25),site:S.sites[0].id}];
-  const own=['山田(太)|鳶','石田|鳶','田村(一)|土工','高橋|土工','伊藤|型枠','渡辺|型枠','中村|鳶','松井|土工','加藤|電工','吉田|土工'];
-  const orgs={'三次A工業':['田中(次)|鳶','松本|鳶','井上|土工','木村|土工','林|鳶'],'三次B建設':['清水|型枠','山口|型枠','斎藤|型枠','森|土工','阿部|土工'],'三次C組':['池田|鳶','橋本|鳶','山下|土工','石川|土工','前田|鳶'],'三次D工業':['藤田|内装','岡田|内装','後藤|内装','野村|内装','村上|内装'],'三次E興業':['近藤|電工','石井|電工','坂本|電工','遠藤|電工','青木|電工']};
-  const workers=[...own.map(x=>({id:uid(),name:x.split('|')[0],trade:x.split('|')[1],org:'',leaveTotal:20}))];
-  Object.entries(orgs).forEach(([o,l])=>l.forEach(x=>workers.push({id:uid(),name:x.split('|')[0],trade:x.split('|')[1],org:o,leaveTotal:0})));
-  const S0=S.sites, W=workers;
-  const crew={0:[0,1,2,10,11,15],1:[3,4,16,17,20],2:[5,12,21,22,25],3:[6,13,26,30],4:[7,18,27],5:[8,23,31],6:[9,24],8:[14,32],9:[19,33]};
-  const c={workers:W,assign:{},fixed:{},notes:{},status:{},ake:{},updated:Date.now()};
-  Object.entries(crew).forEach(([i,l])=>{ c.fixed[S0[i].id]=l.map(k=>W[k].id); });
-  for(let n=-4;n<=8;n++){
-    const d=D(n), wd=parse(d).getDay(); if(wd===0||wd===6) continue;
-    c.assign[d]={};
-    Object.entries(crew).forEach(([i,l])=>{ const s=S0[i]; if(!siteActive(s,d)) return; l.forEach(k=>{ if(k===25&&n<0) return; c.assign[d][W[k].id]=s.id; }); });
-  }
-  // 今日・明日の例：年休、休み、午前午後の分け、空け＋備考、備考、確定済みの日
-  c.assign[t][W[1].id]=LEAVE; c.assign[D(1)]&&(c.assign[D(1)][W[1].id]=LEAVE);
-  c.assign[t][W[11].id]=OFF;
-  c.assign[t][W[28].id]=FURI; c.assign[t][W[29].id]=STBY;
-  c.assign[t][W[2].id]={a:S0[0].id,p:S0[2].id};
-  c.notes[t]={[S0[2].id]:'柱建て 搬入あり',[S0[8].id]:'工具点検'};
-  if(c.assign[D(1)]) Object.keys(c.assign[D(1)]).forEach(id=>{ if(c.assign[D(1)][id]===S0[3].id) delete c.assign[D(1)][id]; });
-  c.ake[D(1)]={[S0[3].id]:true};
-  c.status[D(-1)]='fixed';
-  S0[0].blocks=['A棟','B棟'];
-  c.hope={[S0[0].id]:{},[S0[1].id]:{}};
-  for(let n=-4;n<=12;n++){ const d=D(n), wd=parse(d).getDay(); if(wd===0){ c.hope[S0[0].id][d]={x:'off',b:{}}; continue; } if(wd===6) continue;
-    c.hope[S0[0].id][d]={b:{0:{n:'2',m:'2階 梁の取付'},1:{n:'4〜6',m:'東側 3階の梁',h:n%3===0}}}; c.hope[S0[1].id][d]={b:{0:{n:'5'}}}; }
-  S.companies={'山田工業':c}; S.editors=[]; S.editor=''; S.admin=null; S.adminKey=''; S.notifiedAt=0; S.seenAt=0; S.base={}; snap=null;
-  S.role='山田工業'; S.view='plan'; S.date=t; S.week=monday(t); S.sq=''; S.cq=''; S.cof=''; S.q=''; S.fo='';
-  delete S.sitesSig; delete S.sitesUpdated;
-  save(); render(); return true;
-}
-function demo(){
-  if(!confirm('現在のデータを、ダミーデータ（2次の作業員10名＋協力業者5社×5名、現場10件）で置き換えます。よろしいですか？')) return;
-  buildDemo();
-}
-
-/* スマホ確認用QR：パソコンの start_phone.bat で起動しているときはLANのURL、公開先で開いているときはそのURL */
-async function drawDemoQR(){
-  const box=$('#dqr'); if(!box) return;
-  if(location.protocol==='file:'){ box.innerHTML='<div class="warn">ファイルを直接開いているため、スマホ用のQRは作れません。フォルダの start_phone.bat をダブルクリックして起動してください。</div>'; return; }
-  let info=null; try{ const r=await fetch('/__lan',{cache:'no-store'}); if(r.ok) info=await r.json(); }catch(e){}
-  if(!$('#dqr')) return;
-  let urls;
-  if(info){
-    if(!info.lan||!info.ips.length){ box.innerHTML='<div class="warn">いまはこのパソコンだけで動いています。スマホで試すには、フォルダの <b>start_phone.bat</b> をダブルクリックして起動し直してください。</div>'; return; }
-    urls=info.ips.map(ip=>'http://'+ip+':'+info.port+'/?demo=1');
-  }else urls=[location.origin+location.pathname+'?demo=1'];
-  try{
-    box.innerHTML=urls.map((u,i)=>{ const q=qrcode(0,'M'); q.addData(u); q.make(); return `<div style="margin-bottom:10px"><div style="max-width:240px">${q.createSvgTag({cellSize:4,margin:4,scalable:true})}</div><div class="co" style="word-break:break-all">${esc(u)}</div></div>`; }).join('')
-      +(info?'<div class="co">スマホをこのパソコンと同じネットワーク（同じWi-Fi、またはデザリング）につないで、カメラで読み取ってください。QRが複数あるときは、読み取れたものを使います。</div>':'<div class="co">スマホのカメラで読み取ってください。</div>');
-  }catch(e){ box.innerHTML='<div class="warn">QRを作れませんでした：'+esc(e.message)+'</div>'; }
+/* 本番用のQR：公開されたURLそのもの。ファイルを直接開いているときや、このパソコンの中（localhost・LAN）では作らない */
+function drawRealQR(url){
+  const box=$('#rqr'); if(!box) return;
+  if(!url&&(location.protocol==='file:'||/^(localhost|127\.|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname))){ box.innerHTML='<div class="warn">いまはこのパソコンの中で開いているため、本番用のQRは作れません。公開したURL（https://…github.io/…）で、この画面を開いてください。</div>'; $('#rqu').value=''; return; }
+  const u=url||(location.origin+location.pathname); $('#rqu').value=u;
+  try{ const q=qrcode(0,'M'); q.addData(u); q.make(); box.innerHTML='<div style="max-width:240px">'+q.createSvgTag({cellSize:4,margin:4,scalable:true})+'</div>'; }
+  catch(e){ box.innerHTML='<div class="warn">QRを作れませんでした：'+esc(e.message)+'</div>'; }
 }
 
 /* ---------- システム担当と、編集する人 ----------
@@ -4570,7 +4509,6 @@ $('#syncBtn').onclick=()=>S.dbx.on?pull():alert('設定でDropboxに接続して
     S.view='set'; save(); history.replaceState(null,'',D.redirect());
     setTimeout(()=>alert('設定を読み込みました。内容を確認して「Dropboxに接続」を押してください。'),300);
   }
-  if(P.get("demo")){ if(!S.role||(!S.dbx.on&&confirm("いまのデータを、ダミーデータで置き換えますか？"))) buildDemo(); history.replaceState(null,"",location.pathname); }
   if(P.get("go")){ S.view=P.get("go"); history.replaceState(null,"",location.pathname); }
   logReady=true; resetSnap();
   if(isPC()) pdfReload().then(()=>{ if(PV.list.length) pdfRefresh(); });
