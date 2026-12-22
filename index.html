@@ -2798,6 +2798,7 @@ function vInput(){
   const fo=S.fo||'', q=S.q||'';
   return `<div class="bar"><button onclick="shiftWeek(-7)">◀ 前週</button><div class="t">${md(days[0])} 〜 ${md(days[6])}</div><button onclick="S.week=monday(today());render()">今週</button><button onclick="shiftWeek(7)">次週 ▶</button></div>
   <div class="bar"><input id="q" style="flex:1;min-width:150px" type="search" placeholder="🔍 氏名・会社名で検索" value="${esc(q)}" oninput="S.q=this.value;drawGrid()">
+   ${baseOpts(c).length?`<select id="fb" style="flex:none;min-width:110px" onchange="S.fb=this.value;drawGrid()"><option value="">拠点：すべて</option>${baseOpts(c).map(b=>`<option value="${esc(b)}" ${(S.fb||'')===b?'selected':''}>${esc(b)}</option>`).join('')}</select>`:''}
    <select id="fo" style="flex:1;min-width:150px" onchange="S.fo=this.value;drawGrid()"><option value="">所属：すべて</option><option value="__self" ${fo==='__self'?'selected':''}>自社（所属なし）</option>${orgs.map(o=>`<option value="${esc(o)}" ${fo===o?'selected':''}>${esc(coName(o))}</option>`).join('')}</select></div>
   <div class="grid-wrap" id="gw">${gridHtml(days,head)}</div>
   <div class="bar" style="margin-top:10px"><button class="pri" onclick="editWorker()">＋ 職人を追加</button><button onclick="editGroup()">＋ 人数だけの枠を追加</button><button onclick="editFixed()">現場の固定メンバー</button></div>`;
@@ -2855,10 +2856,12 @@ function akeOk(sid,d){
 function gridHtml(days,head){
   const c=me(), fo=S.fo||'', q=(S.q||'').trim().toLowerCase();
   const list=c.workers.map((w,i)=>[w,i]).filter(([w])=>{
+    if(S.fb&&(w.base||'')!==S.fb) return false;
+    if(!S.fb&&!(S.q||'').trim()&&isHid(c,w)) return false;
     if(fo==='__self'&&w.org) return false; if(fo&&fo!=='__self'&&w.org!==fo) return false;
     return qMatch(w,S.q);
   }).sort((a,b)=>(a[0].org||'').localeCompare(b[0].org||'','ja')||a[1]-b[1]).map(x=>x[0]);
-  const rows=list.map(w=>`<tr><td class="nm"><button onclick="${w.grp?'editGroup':'editWorker'}('${w.id}')">${esc(w.name)}${w.grp?'<span class="tr">人数のみ</span>':''}</button></td>`+days.map(d=>{
+  const rows=list.map(w=>`<tr><td class="nm"><button onclick="${w.grp?'editGroup':'editWorker'}('${w.id}')">${esc(w.name)}${w.grp?'<span class="tr">人数のみ</span>':w.base?`<span class="tr">${esc(w.base)}</span>`:''}</button></td>`+days.map(d=>{
     const a=aW(c,d,w), sid=aSite(a), s=site(sid);
     const cls=a===LEAVE?'cell lv':isRest(a)?'cell off':s?'cell set':'cell';
     const st=s?`style="background:${siteColor(s.id)}"`:'';
@@ -2939,6 +2942,7 @@ function editWorker(id){
   modal(`<h4>${id?'職人を編集':'職人を追加'}</h4>
    <label>氏名（フルネーム。苗字と名の間に空白）</label><input id="wn" value="${esc(fullOf(w))}">
    <label>所属会社（自社の場合は空欄。3次以下の会社名など）</label><input id="wo" list="ol" value="${esc(w.org||'')}"><datalist id="ol">${orgs.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+   <label>拠点（東京・大阪など。なければ「なし」）</label>${baseSel('wb',w.base||'')}
    ${leaveForm('wloa',!!leaveNow(w),(leaveNow(w)||{}).from)}
    <div class="row" style="margin-top:14px"><button class="pri" style="flex:1" onclick="saveWorker('${id||''}')">保存</button>
    ${id?`<button class="ng" onclick="delWorker('${id}')">削除</button>`:''}<button onclick="closeM()">閉じる</button></div>`);
@@ -2958,12 +2962,22 @@ function saveGroup(id){
   if(id){const w=c.workers.find(x=>x.id===id);w.name=name;w.org=name}else c.workers.push({id:uid(),name,org:name,grp:true});
   touch(); closeM(); render();
 }
+/* 拠点（東京・大阪）：作業員ごとに付ける。付けた人がいるときだけ、絞り込みや未配置の分けが出る */
+const BASES=['東京','大阪'];
+const baseSel=(id,v,extra='')=>`<select id="${id}" ${extra}><option value="">拠点：なし</option>${[...new Set([...BASES,v].filter(Boolean))].map(b=>`<option value="${esc(b)}" ${v===b?'selected':''}>${esc(b)}</option>`).join('')}</select>`;
+const baseOpts=c=>{ const used=[...new Set(c.workers.map(w=>w.base).filter(Boolean))]; return [...BASES.filter(b=>used.includes(b)),...used.filter(b=>!BASES.includes(b))]; };
+/* 普段は隠す拠点（既定は大阪）。名前で検索するか、拠点を選ぶと出る。未配置の欄では「表示」を押すと出る */
+const hiddenBases=c=>c.hideBase===undefined?['大阪']:c.hideBase;
+const isHid=(c,w)=>!!w.base&&hiddenBases(c).includes(w.base);
+function setHideBase(b,on){ const c=me(), l=hiddenBases(c).filter(x=>x!==b); if(on) l.push(b); c.hideBase=l; touch(); render(); }
+const setBase=(w,v)=>{ if(v) w.base=v; else delete w.base; };
 function saveWorker(id){
   const name=fullName($('#wn').value); if(!name) return alert('氏名を入力してください');
   const c=me(), org=$('#wo').value.trim(), on=$('#wloa').checked, from=$('#wloaf').value;
   if(c.workers.some(w=>w.id!==id&&!w.grp&&fullOf(w)===name&&(w.org||'')===org)&&!confirm('同じ氏名の人がすでにいます。このまま登録しますか？')) return;
   let w=id&&c.workers.find(x=>x.id===id);
   if(w){w.name=w.full=name;w.org=org}else c.workers.push(w={id:uid(),name,full:name,org});
+  setBase(w,$('#wb').value);
   setLeave(w,on,from);
   touch(); closeM(); render();
 }
@@ -2999,14 +3013,14 @@ function editFixed(sid){
   const orgs=[...new Set([...pgOrgs(),...gl.map(g=>g.org)])].sort((x,y)=>x.localeCompare(y,'ja'));
   const ws=c.workers.filter(w=>!w.grp).sort((a,b)=>(a.org||'').localeCompare(b.org||'','ja'));
   modalD(`<h4>${esc(site(sid).name)} の固定メンバー</h4><input id="fq" type="search" placeholder="🔍 氏名・会社名で検索" oninput="fixFilter()">
-   <div id="fl" style="max-height:45vh;overflow:auto;margin-top:8px">${ws.map(w=>`<label class="fr" data-t="${esc([w.name,w.full,w.org].join(' ').toLowerCase())}" style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:16px;padding:6px 0;margin:0;border-bottom:1px solid var(--line)"><input type="checkbox" style="width:26px;min-height:26px;flex:none" value="${w.id}" ${sel.has(w.id)?'checked':''}>${esc(w.name)}</label>`).join('')||'<div class="co">職人が未登録です</div>'}</div>
+   <div id="fl" style="max-height:45vh;overflow:auto;margin-top:8px">${ws.map(w=>`<label class="fr" data-h="${isHid(c,w)&&!sel.has(w.id)?1:''}" data-t="${esc([w.name,w.full,w.org,w.base].join(' ').toLowerCase())}" style="display:${isHid(c,w)&&!sel.has(w.id)?'none':'flex'};gap:10px;align-items:center;color:var(--txt);font-size:16px;padding:6px 0;margin:0;border-bottom:1px solid var(--line)"><input type="checkbox" style="width:26px;min-height:26px;flex:none" value="${w.id}" ${sel.has(w.id)?'checked':''}>${esc(w.name)}</label>`).join('')||'<div class="co">職人が未登録です</div>'}</div>
    <label style="margin-top:10px">会社（人数）</label><input id="fgq" type="search" placeholder="🔍 会社名で検索（複数可）" oninput="fixFilter()">
    <div id="fg" style="max-height:24vh;overflow:auto">${orgs.map(o=>{ const g=gl.find(x=>x.org===o); return `<div class="fgr" data-org="${esc(o)}" data-t="${esc((o+' '+coName(o)).toLowerCase())}" style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:16px;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" aria-label="${esc(coName(o))}" style="width:26px;min-height:26px;flex:none" ${g?'checked':''}><span style="flex:1;min-width:0">${esc(coName(o))}</span><button type="button" class="stp" aria-label="人数を減らす" onclick="stepN(this,-1)">－</button><input type="text" inputmode="numeric" autocomplete="off" min="1" aria-label="人数" style="width:46px;flex:none;text-align:center" value="${g?g.n:1}"><button type="button" class="stp" aria-label="人数を増やす" onclick="stepN(this,1)">＋</button><span>名</span></div>`; }).join('')||'<div class="co">登録済みの会社はまだありません</div>'}</div>
    <div class="row" style="margin-top:6px"><input id="fgo" list="fgl" placeholder="会社名を追加（入力か選ぶ）" autocomplete="off"><datalist id="fgl">${orgs.map(o=>`<option value="${esc(o)}">`).join('')}</datalist><button type="button" class="stp" aria-label="人数を減らす" onclick="stepN(this,-1)">－</button><input id="fgn" type="text" inputmode="numeric" autocomplete="off" min="1" value="1" aria-label="人数" style="flex:none;width:46px;text-align:center"><button type="button" class="stp" aria-label="人数を増やす" onclick="stepN(this,1)">＋</button><button style="flex:none" onclick="fgAdd('${sid}')">追加</button></div>
    <div class="row" style="margin-top:12px"><button class="pri" style="flex:1" onclick="saveFixed('${sid}',false)">保存</button><button class="pri" style="flex:1" onclick="saveFixed('${sid}',true)">保存して今週の平日に配置</button></div>
    <div class="row"><button style="flex:1" onclick="editFixed()">戻る</button></div>`);
 }
-function fixFilter(){ const f=(q,sel)=>{ const t=$(q).value.toLowerCase().split(/[\s,、，　]+/).filter(Boolean); document.querySelectorAll(sel).forEach(e=>e.style.display=!t.length||t.some(x=>e.dataset.t.includes(x))?'flex':'none'); }; f('#fq','#fl .fr'); f('#fgq','#fg .fgr'); }
+function fixFilter(){ const f=(q,sel)=>{ const t=$(q).value.toLowerCase().split(/[\s,、，　]+/).filter(Boolean); document.querySelectorAll(sel).forEach(e=>e.style.display=t.length?(t.some(x=>e.dataset.t.includes(x))?'flex':'none'):(e.dataset.h?'none':'flex')); }; f('#fq','#fl .fr'); f('#fgq','#fg .fgr'); }
 function saveFixed(sid,apply){
   readFixed(sid); const c=me();
   if(apply) for(let i=0;i<5;i++){ const d=addDays(S.week,i); if(!siteActive(site(sid),d)||isAke(sid,d)) continue; c.assign[d]=c.assign[d]||{}; c.fixed[sid].forEach(wid=>{ if(!c.assign[d][wid]&&!onLeave(c.workers.find(x=>x.id===wid),d)) c.assign[d][wid]=sid; }); fixedGrpPlace(c,sid,d); }
@@ -3045,16 +3059,16 @@ function stTag(d){
   return chg?'<span class="stp">確定後に変更あり</span>':plan?'<span class="stp">予定</span>':fixed?'<span class="stf">確定</span>':'';
 }
 function dayInfo(date){
-  const c=me(), a=c.assign[date]||{}, by={}, un=[], off=[], lv=[], fr=[], st=[];
-  c.workers.forEach(w=>{
-    const v=onLeave(w,date)?LOA:a[w.id], own=!w.org||w.org===S.role; /* 未配置に出すのは自社の社員だけ */
+  const c=me(), a=c.assign[date]||{}, by={}, un0=[], off=[], lv=[], fr=[], st=[], hun=[];
+  c.workers.forEach(w=>{ const un={push:x=>(isHid(c,w)&&!PL.showH?hun:un0).push(x)};
+    const v=onLeave(w,date)?LOA:a[w.id], own=!w.org||w.org===S.role||cutCo(w.org)===cutCo(S.role)||!!w.base, hid=isHid(c,w)&&!PL.showH; /* 未配置に出すのは自社の社員だけ（拠点を付けた人は自社の社員）。隠す拠点の人は、別に数えるだけ */
     if(v===OFF||v===LOA) off.push({w,n:1,tag:v===LOA?'休職':''}); else if(v===LEAVE) lv.push({w,n:1}); else if(v===FURI) fr.push({w,n:1}); else if(v===STBY) st.push({w,n:1});
     else { const ps=parts(v).filter(p=>site(p.sid));
       if(ps.length){ ps.forEach(p=>(by[p.sid]=by[p.sid]||[]).push({w,n:p.w,h:p.h,tag:p.tag||'',mv:!!p.mv}));
         const tot=ps.reduce((t,p)=>t+p.w,0); if(own&&!w.grp&&tot<1&&!ps.some(p=>p.mv)) un.push({w,n:1-tot,tag:ps[0].tag==='午前'?'午後が未配置':'午前が未配置'}); }
       else if(own&&!w.grp) un.push({w,n:1}); }
   });
-  return {by,un,off,lv,fr,st};
+  return {by,un:un0,off,lv,fr,st,hun};
 }
 const PL={o:{}};
 /* 携帯とパソコンは閉じた簡略表示が最初。iPadなど指で操作する広い画面は開いた状態が最初 */
@@ -3063,7 +3077,7 @@ function cardTap(e,sid){ if(!e.target.closest('button,input,select,textarea,labe
 function tglSite(sid){ PL.o[sid]=!isOpen(sid); $('#pc').innerHTML=planBody(); }
 function openAll(v){ S.sites.forEach(s=>PL.o[s.id]=v); $('#pc').innerHTML=planBody(); }
 function planBody(){
-  const d=S.date, c=me(), {by,un,off,lv,fr,st}=dayInfo(d), ed=canEdit();
+  const d=S.date, c=me(), {by,un,off,lv,fr,st,hun}=dayInfo(d), ed=canEdit();
   const chip=(it,sid)=>`<button class="chip" onclick="pick('${it.w.id}','${d}')">${esc(it.w.name)}${typeof sid==='string'&&!it.mv?newMark(c,it.w,sid,d):''}${it.w.grp?' '+(it.h||it.n)+'名':''}${it.tag?`<small style="color:#b26a00;font-weight:700">${it.tag}</small>`:''}</button>`;
   const list=(title,l,extra='')=>l.length?`<div class="card"><h3><span>${title}</span><span class="cnt" ${extra}>${cnt(l)}名</span></h3><div class="chips">${l.map(chip).join('')}</div></div>`:'';
   /* その日が「空け」の現場は下に（その他作業のまとまりは最後のまま） */
@@ -3088,8 +3102,16 @@ function planBody(){
   }).join('');
   return `${sites.length?`<div class="row" style="justify-content:flex-end">${ed?`<button class="mini" onclick="PL.re=true;render()">並び替え${ord.length?'（固定中）':''}</button>`:''}<button class="mini" onclick="openAll(true)">全部開く</button><button class="mini" onclick="openAll(false)">全部閉じる</button></div>${cards}`:'<div class="warn">この日に選べる現場がありません。「設定」で現場を登録してください。</div>'}
   ${list('年休',lv,'style="background:#fde7c8;color:#7a4a00"')}${list('振休',fr)}${list('空け',st)}${list('その他休み',off)}
-  ${list('未配置の社員（タップで現場を選ぶ）',un,'style="background:#fdecef;color:var(--ng)"')||'<div class="card"><h3><span>未配置の社員</span><span class="cnt">0名</span></h3><div class="co">全員配置済みです</div></div>'}
+  ${hun.length?`<div class="co" style="margin:6px 0">隠している拠点（${hiddenBases(c).join('・')}）の未配置 ${hun.length}名は、表示していません　<button class="mini" onclick="PL.showH=true;render()">表示</button></div>`:PL.showH&&hiddenBases(c).length?'<div class="co" style="margin:6px 0">隠している拠点も表示中です　<button class="mini" onclick="PL.showH=false;render()">隠す</button></div>':''}
+  ${unByBase(c,un,list)||'<div class="card"><h3><span>未配置の社員</span><span class="cnt">0名</span></h3><div class="co">全員配置済みです</div></div>'}
   ${tentPlan()}`;
+}
+/* 未配置の社員：拠点を付けた人がいれば、拠点ごとのカードに分ける */
+function unByBase(c,un,list){
+  const st='style="background:#fdecef;color:var(--ng)"', ttl='未配置の社員（タップで現場を選ぶ）';
+  if(!c.workers.some(w=>w.base)) return list(ttl,un,st);
+  const bs=baseOpts(c), g=b=>un.filter(x=>(x.w.base||'')===b);
+  return [...bs.map(b=>list('未配置（'+b+'）',g(b),st)),list('未配置（拠点なし）',g(''),st)].join('');
 }
 /* 予定の現場：表示中の日より後に始まる現場（開始日が近い順）と、日付が未定の現場 */
 function tentPlan(){
@@ -3140,7 +3162,7 @@ function openPicker(sid){
   modalD(`<h4>${esc(site(sid).name)}　${md(S.date)} に入れる人<span id="pkt" class="pkt"></span></h4>
    <div id="pkc" class="pkc" style="display:none"></div>
    <div class="row"><input id="pq" type="search" placeholder="🔍 苗字・会社名（複数可：大野 田中 佐々木）" oninput="PK.q=this.value;pkList()"><select id="po" style="max-width:46%" onchange="PK.org=this.value;pkList()"><option value="">所属：すべて</option><option value="__self">自社</option>${orgs.map(o=>`<option value="${esc(o)}">${esc(coName(o))}</option>`).join('')}</select></div>
-   <div class="row" style="flex-wrap:wrap"><button id="pkfree" aria-pressed="false" onclick="pkFree()">未配置のみ</button><button onclick="pkFixed()">固定メンバーを選択</button><button onclick="pkAll()">表示中をすべて選択</button></div>
+   <div class="row" style="flex-wrap:wrap">${baseOpts(c).length?`<select id="pb" style="flex:none;width:auto" onchange="PK.base=this.value;pkList()"><option value="">拠点：すべて</option>${baseOpts(c).map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('')}</select>`:''}<button id="pkfree" aria-pressed="false" onclick="pkFree()">未配置のみ</button><button onclick="pkFixed()">固定メンバーを選択</button><button onclick="pkAll()">表示中をすべて選択</button></div>
    <div id="pkl" style="max-height:46vh;overflow:auto"></div>
    <div style="border-top:1px solid var(--line);margin-top:8px"><label>氏名が決まっていないとき：会社名と人数だけで追加</label>
    <div class="row" id="pgt" style="align-items:center"><span class="co">時間帯</span>${[['f','全日'],['a','AM'],['p','PM']].map(([k,l])=>`<button type="button" class="ap${k==='f'?' pri':''}" data-t="${k}" onclick="pgTime('${k}')">${l}</button>`).join('')}</div>
@@ -3161,7 +3183,8 @@ function pkFree(){
   PK.free=!PK.free; const b=$('#pkfree'); b.classList.toggle('pri',PK.free); b.setAttribute('aria-pressed',PK.free); b.textContent=PK.free?'✔ 未配置のみ':'未配置のみ'; pkList();
 }
 function pkVisible(){
-  return me().workers.filter(w=>!w.grp&&!onLeave(w,S.date)&&(!PK.org||(PK.org==='__self'?!w.org:w.org===PK.org))&&(!PK.free||pkIsFree((me().assign[S.date]||{})[w.id]))&&qMatch(w,PK.q))
+  const c0=me(), typed=!!(PK.q||'').trim(); PK.hidN=0;
+  return me().workers.filter(w=>{ if(isHid(c0,w)&&!PK.base&&!typed&&!PK.sel.has(w.id)&&!PK.init.has(w.id)){ if(!w.grp&&!onLeave(w,S.date)) PK.hidN++; return false; } return true; }).filter(w=>!w.grp&&!onLeave(w,S.date)&&(!PK.org||(PK.org==='__self'?!w.org:w.org===PK.org))&&(!PK.free||pkIsFree((me().assign[S.date]||{})[w.id]))&&(!PK.base||(w.base||'')===PK.base)&&qMatch(w,PK.q))
     .sort((x,y)=>(x.org||'').localeCompare(y.org||'','ja'));
 }
 function pkAll(){
@@ -3176,8 +3199,9 @@ function pkList(){
     const v=a[w.id], ng=false; let tag='';
     if(isRest(v)) tag=`<small style="color:var(--ng)">${REST[v]}</small>`;
     else if(pkBusy(v)) tag=`<small style="color:#b26a00">${esc(describe(v))}</small>`;
-    return `<label class="pkr"><input type="checkbox" ${PK.sel.has(w.id)?'checked':''} ${ng?'disabled':''} onchange="pkTog('${w.id}',this.checked)"><span class="pkn">${esc(w.name)}${newMark(c,w,PK.sid,S.date)}${tag?` ${tag}`:''}</span><span class="pkb">${pkAP(w.id,'a',slot(v,'a')===PK.sid)}${pkAP(w.id,'p',slot(v,'p')===PK.sid)}${pkMvBtn(w.id,!!(v&&v.mv&&v.s===PK.sid))}</span></label>`;
+    return `<label class="pkr"><input type="checkbox" ${PK.sel.has(w.id)?'checked':''} ${ng?'disabled':''} onchange="pkTog('${w.id}',this.checked)"><span class="pkn">${esc(w.name)}${w.base?`<small style="color:var(--sub)"> ${esc(w.base)}</small>`:''}${newMark(c,w,PK.sid,S.date)}${tag?` ${tag}`:''}</span><span class="pkb">${pkAP(w.id,'a',slot(v,'a')===PK.sid)}${pkAP(w.id,'p',slot(v,'p')===PK.sid)}${pkMvBtn(w.id,!!(v&&v.mv&&v.s===PK.sid))}</span></label>`;
   }).join('')||`<div class="co" style="padding:10px">${PK.free?'未配置の作業員はいません':'該当する作業員がいません'}</div>`;
+  if(PK.hidN) $('#pkl').insertAdjacentHTML('beforeend',`<div class="co" style="padding:8px 2px">隠している拠点（${hiddenBases(c).join('・')}）の社員 ${PK.hidN}名は、表示していません。「拠点」で選ぶか、名前で検索すると出ます。</div>`);
   pkCur();
 }
 /* この現場に、いま配置されている人と会社。会社は人数を直したり、チェックを外して外したりできる（すぐ反映） */
@@ -3443,7 +3467,7 @@ function qv(id){ const e=document.getElementById(id); return e?e.value:undefined
 function qSync(){
   const g=(id,k)=>{ const v=qv(id); if(v!==undefined) Q[k]=v; };
   g('qn','name'); g('qmo','moto'); g('qsh','short'); g('qm','memo'); g('qs','start'); g('qe','end'); g('qwn','wname'); g('qno','neworg'); g('ql1','ld1'); g('ql2','ld2'); g('qlq','lq');
-  g('qen','en'); g('qeo','eo'); g('qloaf','lfrom');
+  g('qen','en'); g('qeo','eo'); g('qnb','nb'); g('qloaf','lfrom');
   const lo=document.getElementById('qloa'); if(lo) Q.loa=lo.checked;
   const k=document.getElementById('qlk'); if(k) Q.lskip=k.checked;
 }
@@ -3519,6 +3543,7 @@ function qWorkerRes(){
   const form=Q.grp?'':`<label>所属会社</label><div class="chips qorg"><button class="chip ${on('')}" onclick="qOrg(-1)">自社</button>${orgs.map((o,i)=>`<button class="chip ${on(o)}" onclick="qOrg(${i})">${esc(coName(o))}</button>`).join('')}</div>
     <input id="qno" placeholder="一覧にない会社は、ここに会社名" value="${esc(Q.neworg||'')}" autocomplete="off" oninput="document.querySelectorAll('.qorg .chip').forEach(b=>b.classList.remove('on'))">`;
   return `${hits}<div class="qnew">新規登録：「${esc(q)}」</div>${form}
+    ${Q.grp?'':baseSel('qnb',Q.nb||'')}
     <label class="qchk"><input type="checkbox" ${Q.grp?'checked':''} onchange="qGrp(this.checked)">これは会社名（氏名が未定で、人数だけ入れる）</label>
     <div class="row" style="margin-top:10px"><button class="pri" style="flex:1" onclick="qSaveWorker()">登録</button><button onclick="closeM()">閉じる</button></div>`;
 }
@@ -3550,6 +3575,7 @@ function drawQuick(){
     body=`<div class="row" style="margin-bottom:6px"><button onclick="qBackW()">← 別の人を選ぶ</button></div>
      <label>${w.grp?'会社名':'氏名'}</label><input id="qen" value="${esc(Q.en||'')}" autocomplete="off">
      ${w.grp?'':`<label>所属会社（自社は空欄）</label><input id="qeo" list="qol" value="${esc(Q.eo||'')}" autocomplete="off"><datalist id="qol">${qOrgs().map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+     <label>拠点</label>${baseSel('qeb',w.base||'')}
      ${leaveForm('qloa',Q.loa,Q.lfrom)}`}
      <div class="row" style="margin-top:14px"><button class="pri" style="flex:1" onclick="qSaveWorkerEdit()">更新して保存</button>${w.grp?'':`<button onclick="qToLeave()">休みを登録</button>`}</div>
      <div class="row" style="margin-top:8px"><button class="ng" onclick="delWorker('${w.id}')">削除</button><button onclick="closeM()">閉じる</button></div>`;
@@ -3609,7 +3635,7 @@ function qSaveWorker(){
   }else{
     const org=((Q.neworg||'').trim()||Q.org||'');
     if(c.workers.some(w=>!w.grp&&fullOf(w)===name&&(w.org||'')===org)&&!confirm('同じ氏名の人がすでにいます。このまま登録しますか？')) return;
-    c.workers.push({id:uid(),name,full:name,org}); Q.org=org;
+    const nw={id:uid(),name,full:name,org}; setBase(nw,Q.nb||''); c.workers.push(nw); Q.org=org;
   }
   touch(); Q.ok='「'+name+'」を登録しました。続けて登録できます'; Q.wname=''; Q.neworg=''; Q.force=false; Q.grp=false; render(); drawQuick();
 }
@@ -3622,7 +3648,7 @@ function qSaveWorkerEdit(){
   }else{
     const org=(Q.eo||'').trim();
     if(c.workers.some(x=>x.id!==w.id&&!x.grp&&fullOf(x)===name&&(x.org||'')===org)&&!confirm('同じ氏名の人がすでにいます。このまま更新しますか？')) return;
-    w.name=w.full=name; w.org=org; setLeave(w,Q.loa,Q.lfrom);
+    w.name=w.full=name; w.org=org; const eb=document.getElementById('qeb'); if(eb) setBase(w,eb.value); setLeave(w,Q.loa,Q.lfrom);
   }
   touch(); Q.ok='「'+name+'」を更新しました。続けて登録・更新できます'; Q.wid=''; Q.wk='f'; Q.wname=''; Q.force=false; render(); drawQuick();
 }
@@ -3892,8 +3918,8 @@ function vSet(){
 
    ${(!isPrime()&&S.role)||site1?`<div class="card"><h3>一括登録（いま動いている現場・作業員）</h3>
    <div class="co">Excelの表をコピーして貼り付けるか、CSVファイルを選びます。同じ名前はスキップされるので、何度実行しても重複しません。</div>
-   ${!isPrime()&&S.role?`<label>作業員（1行に1人：氏名, 所属会社）※氏名はフルネームで、苗字と名の間に空白。所属会社は省略可。「区分」に「人数枠」と書くと、会社名＋人数用の枠になります</label>
-   <textarea id="bt_w" rows="6" placeholder="氏名,所属会社,会社略称,区分&#10;田村 一郎,株式会社三次A工業,三次A&#10;田村 次郎&#10;株式会社○○,株式会社○○,,人数枠"></textarea>
+   ${!isPrime()&&S.role?`<label>作業員（1行に1人：氏名, 所属会社）※氏名はフルネームで、苗字と名の間に空白。所属会社は省略可。「区分」に「人数枠」と書くと、会社名＋人数用の枠になります。「拠点」に東京・大阪と書くと、拠点が付きます（登録済みの人は、拠点だけ更新されます）</label>
+   <textarea id="bt_w" rows="6" placeholder="氏名,所属会社,会社略称,区分,拠点&#10;田村 一郎,株式会社三次A工業,三次A,,東京&#10;田村 次郎,,,,大阪&#10;株式会社○○,株式会社○○,,人数枠"></textarea>
    <div class="row" style="margin-top:6px"><button onclick="$('#bf_w').click()">CSVファイルを選ぶ</button><button class="pri" style="flex:1" onclick="runBulk('w')">作業員を登録</button></div><input type="file" id="bf_w" accept=".csv,.txt" style="display:none" onchange="loadBulkFile('w',this.files[0])">`:''}
    ${site1?`<label>現場（1行に1件：元請名, 元請略称, 現場名, 現場略称, 開始日, 終了日, 種別, メモ, 施工日）※日付・種別・メモは省略可。常駐は開始日〜終了日、単発は開始・終了を空けて「施工日」に日付を空白区切りで入れます（常駐＋単発日の併用も可）。開始日と終了日が同じで施工日が空なら1日だけの単発。種別は「その他作業」「予定」（日付未確定）</label>
    <textarea id="bt_s" rows="5" placeholder="元請名,元請略称,現場名,現場略称,開始日,終了日,種別,メモ,施工日&#10;株式会社西田工務店,西田,青葉台ビル新築工事,青葉台,2026-12-08,2026-12-19,,小梁&#10;,,東倉庫,,,,その他作業,資材の整理"></textarea>
@@ -3916,6 +3942,7 @@ function vSet(){
     <div class="row" style="margin-top:8px"><button class="pri" style="flex:1" onclick="S.dbx.key=$('#dk').value.trim();S.folder=$('#df').value.trim();save();D.login()">Dropboxに接続</button></div>`}</div>
    ${pdfCard()}
 
+   ${!isPrime()&&S.role?`<div class="card"><h3>拠点の表示</h3><div class="co">チェックした拠点の社員は、普段は「未配置」や選択の一覧に出しません。名前で検索するか、「拠点」を選ぶと出ます。要員配置の未配置の欄では、「表示」を押すと出ます。配置済みの人は、そのまま表示されます。</div>${BASES.map(b=>`<label class="akl"><input type="checkbox" ${hiddenBases(me()).includes(b)?'checked':''} onchange="setHideBase('${b}',this.checked)">${b}の社員を普段は隠す</label>`).join('')}</div>`:''}
    <div class="card"><h3>データ</h3><div class="row"><button onclick="exportJ()">書き出し</button><button onclick="$('#imp').click()">読み込み</button></div>
    <input type="file" id="imp" accept=".json" style="display:none" onchange="importJ(this.files[0])"></div>`;
 }
@@ -3950,7 +3977,7 @@ function runBulk(k){
   const t=($('#bt_'+k)||{}).value||''; const ls=linesOf(t);
   if(!ls.length) return alert('貼り付けるか、CSVファイルを選んでください');
   if(!confirm(ls.length+'行を登録します。よろしいですか？')) return;
-  let add=0, skip=0; const bad=[];
+  let add=0, skip=0, upd=0; const bad=[];
   /* 1行目が見出しなら、その並びで読む（なければ決まった順） */
   const head=splitLine(ls[0]), hasHead=head.includes(k==='w'?'氏名':'現場名');
   if(!hasHead&&head.includes(k==='w'?'現場名':'氏名')) return alert(k==='w'?'これは現場のCSVです。下の「現場を登録」の欄で読み込んでください。何も登録していません。':'これは作業員のCSVです。上の「作業員を登録」の欄で読み込んでください。何も登録していません。');
@@ -3959,11 +3986,13 @@ function runBulk(k){
   const setAbbr=(full,short)=>{ if(full&&short&&short!==full){ S.abbr=S.abbr||{}; S.abbr[full]=short; } };
   if(k==='w'){
     const c=me();
-    ls.forEach((l,i)=>{ if(i===0&&hasHead) return; const r=rec(l), raw=r['氏名'], org=r['所属会社'], kind=r['区分']; setAbbr(org,r['会社略称']); if(!raw) return;
-      const name=kind==='人数枠'?raw:fullName(raw);
+    ls.forEach((l,i)=>{ if(i===0&&hasHead) return; const r=rec(l), raw=r['氏名'], org=r['所属会社']||'', kind=r['区分']; setAbbr(org,r['会社略称']); if(!raw) return;
+      const name=kind==='人数枠'?raw:fullName(raw), bs=(r['拠点']||'').trim();
       if(kind==='人数枠'){ if(c.workers.some(w=>w.grp&&w.org===name)){ skip++; return; } c.workers.push({id:uid(),name,org:name,grp:true}); add++; return; }
-      if(c.workers.some(w=>!w.grp&&fullOf(w)===name&&(w.org||'')===org)){ skip++; return; }
-      c.workers.push({id:uid(),name,full:name,org,leaveTotal:0}); add++; });
+      const ex=c.workers.find(w=>!w.grp&&fullOf(w)===name&&(w.org||'')===org);
+      if(ex){ if(bs&&ex.base!==bs){ ex.base=bs; upd++; } else skip++; return; }
+      const nw={id:uid(),name,full:name,org,leaveTotal:0}; if(bs) nw.base=bs; c.workers.push(nw); add++; });
+    if(upd) touch();
     if(add) touch();
   }else{
     ls.forEach((l,i)=>{ if(i===0&&hasHead) return;
@@ -3982,7 +4011,7 @@ function runBulk(k){
     if(add){ save(); schedulePush(); }
   }
   render();
-  alert('登録：'+add+'件\n重複でスキップ：'+skip+'件'+(bad.length?'\n日付が読めず未登録：'+bad.join('、'):''));
+  alert('登録：'+add+'件\n'+(upd?'拠点を更新：'+upd+'件\n':'')+'重複でスキップ：'+skip+'件'+(bad.length?'\n日付が読めず未登録：'+bad.join('、'):''));
 }
 /* 予定の現場（日付が未確定） */
 function setSiteMemo(id,v){ const s=site(id); if(!s) return; v=v.trim(); if(v) s.memo=v; else delete s.memo; save(); schedulePush(); }
