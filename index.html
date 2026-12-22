@@ -104,6 +104,7 @@ th.today{box-shadow:inset 0 -4px 0 var(--pri)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
 .sheet h4{margin:0 0 10px;font-size:17px}
+.sheet.dense{padding:10px 12px;max-height:94vh;font-size:13px}.sheet.dense h4{font-size:14px;margin:0 0 6px}.sheet.dense input,.sheet.dense select{min-height:32px;font-size:14px;padding:0 8px;border-radius:8px}.sheet.dense button{min-height:32px;padding:0 10px;font-size:13px;border-radius:8px}.sheet.dense label{font-size:11px;margin:6px 0 2px}.sheet.dense .row{margin-top:4px;gap:6px}.sheet.dense .co{font-size:12px}.sheet.dense .chips{gap:4px;margin-top:4px}.sheet.dense .chip{font-size:12px;padding:2px 8px;min-height:0}.sheet.dense .pkr{font-size:13px;padding:1px 0;gap:6px}.sheet.dense .pkr input{width:18px;min-height:18px}.sheet.dense #pkl button.ap{width:36px;min-height:26px;font-size:12px;border-width:1px;border-radius:6px}.sheet.dense #pkl{max-height:58vh!important}.sheet.dense #fl{max-height:36vh!important}.sheet.dense #fg{max-height:26vh!important}.sheet.dense .fr,.sheet.dense .fgr{font-size:13px!important;padding:2px 0!important;gap:8px!important}.sheet.dense .fr input,.sheet.dense .fgr input[type=checkbox]{width:18px!important;min-height:18px!important}.sheet.dense .fgr input[type=number]{width:52px!important;min-height:26px}.sheet.dense #pgt button.ap{width:44px;min-height:28px;border-width:1px;font-size:12px}
 .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .opts button{min-height:56px;font-weight:600;color:#fff;border:0}
 label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
@@ -2759,6 +2760,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pull(); 
 
 /* ---------- UI helpers ---------- */
 function modal(html){ $('#modal').innerHTML='<div class="modal" onclick="if(event.target===this)closeM()"><div class="sheet">'+html+'</div></div>'; }
+function modalD(html){ modal(html); const s=document.querySelector("#modal .sheet"); if(s) s.classList.add("dense"); }
 function closeM(){ $('#modal').innerHTML=''; }
 function go(v){ S.view=v; save(); render(); }
 function renderHead(){
@@ -2973,15 +2975,15 @@ function editFixed(sid){
   const sel=new Set(c.fixed[sid]||[]); c.fixedG=c.fixedG||{}; const gl=c.fixedG[sid]||[];
   const orgs=[...new Set([...pgOrgs(),...gl.map(g=>g.org)])].sort((x,y)=>x.localeCompare(y,'ja'));
   const ws=c.workers.filter(w=>!w.grp).sort((a,b)=>(a.org||'').localeCompare(b.org||'','ja'));
-  modal(`<h4>${esc(site(sid).name)} の固定メンバー</h4><input id="fq" type="search" placeholder="🔍 氏名・会社名で検索" oninput="fixFilter()">
+  modalD(`<h4>${esc(site(sid).name)} の固定メンバー</h4><input id="fq" type="search" placeholder="🔍 氏名・会社名で検索" oninput="fixFilter()">
    <div id="fl" style="max-height:45vh;overflow:auto;margin-top:8px">${ws.map(w=>`<label class="fr" data-t="${esc([w.name,w.full,w.org].join(' ').toLowerCase())}" style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:16px;padding:6px 0;margin:0;border-bottom:1px solid var(--line)"><input type="checkbox" style="width:26px;min-height:26px;flex:none" value="${w.id}" ${sel.has(w.id)?'checked':''}>${esc(w.name)}</label>`).join('')||'<div class="co">職人が未登録です</div>'}</div>
-   <label style="margin-top:10px">会社（人数）</label>
-   <div id="fg" style="max-height:24vh;overflow:auto">${orgs.map(o=>{ const g=gl.find(x=>x.org===o); return `<div class="fgr" data-org="${esc(o)}" style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:16px;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" aria-label="${esc(coName(o))}" style="width:26px;min-height:26px;flex:none" ${g?'checked':''}><span style="flex:1;min-width:0">${esc(coName(o))}</span><input type="number" inputmode="numeric" min="1" aria-label="人数" style="width:64px;flex:none;text-align:center" value="${g?g.n:1}"><span>名</span></div>`; }).join('')||'<div class="co">登録済みの会社はまだありません</div>'}</div>
+   <label style="margin-top:10px">会社（人数）</label><input id="fgq" type="search" placeholder="🔍 会社名で検索（複数可）" oninput="fixFilter()">
+   <div id="fg" style="max-height:24vh;overflow:auto">${orgs.map(o=>{ const g=gl.find(x=>x.org===o); return `<div class="fgr" data-org="${esc(o)}" data-t="${esc((o+' '+coName(o)).toLowerCase())}" style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:16px;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" aria-label="${esc(coName(o))}" style="width:26px;min-height:26px;flex:none" ${g?'checked':''}><span style="flex:1;min-width:0">${esc(coName(o))}</span><input type="number" inputmode="numeric" min="1" aria-label="人数" style="width:64px;flex:none;text-align:center" value="${g?g.n:1}"><span>名</span></div>`; }).join('')||'<div class="co">登録済みの会社はまだありません</div>'}</div>
    <div class="row" style="margin-top:6px"><input id="fgo" list="fgl" placeholder="会社名を追加（入力か選ぶ）" autocomplete="off"><datalist id="fgl">${orgs.map(o=>`<option value="${esc(o)}">`).join('')}</datalist><input id="fgn" type="number" inputmode="numeric" min="1" value="1" aria-label="人数" style="flex:none;width:58px"><button style="flex:none" onclick="fgAdd('${sid}')">追加</button></div>
    <div class="row" style="margin-top:12px"><button class="pri" style="flex:1" onclick="saveFixed('${sid}',false)">保存</button><button class="pri" style="flex:1" onclick="saveFixed('${sid}',true)">保存して今週の平日に配置</button></div>
    <div class="row"><button style="flex:1" onclick="editFixed()">戻る</button></div>`);
 }
-function fixFilter(){ const t=$('#fq').value.toLowerCase().split(/[\s,、，　]+/).filter(Boolean); document.querySelectorAll('#fl .fr').forEach(e=>e.style.display=!t.length||t.some(x=>e.dataset.t.includes(x))?'flex':'none'); }
+function fixFilter(){ const f=(q,sel)=>{ const t=$(q).value.toLowerCase().split(/[\s,、，　]+/).filter(Boolean); document.querySelectorAll(sel).forEach(e=>e.style.display=!t.length||t.some(x=>e.dataset.t.includes(x))?'flex':'none'); }; f('#fq','#fl .fr'); f('#fgq','#fg .fgr'); }
 function saveFixed(sid,apply){
   readFixed(sid); const c=me();
   if(apply) for(let i=0;i<5;i++){ const d=addDays(S.week,i); if(!siteActive(site(sid),d)||isAke(sid,d)) continue; c.assign[d]=c.assign[d]||{}; c.fixed[sid].forEach(wid=>{ if(!c.assign[d][wid]&&!onLeave(c.workers.find(x=>x.id===wid),d)) c.assign[d][wid]=sid; }); fixedGrpPlace(c,sid,d); }
@@ -3110,7 +3112,7 @@ function openPicker(sid){
   const cur=c.workers.filter(w=>!w.grp&&a[w.id]===sid).map(w=>w.id);
   PK={sid,q:'',org:'',gt:'f',free:false,sel:new Set(cur),init:new Set(cur)};
   const orgs=[...new Set(c.workers.map(w=>w.org).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'ja'));
-  modal(`<h4>${esc(site(sid).name)}　${md(S.date)} に入れる人</h4>
+  modalD(`<h4>${esc(site(sid).name)}　${md(S.date)} に入れる人</h4>
    <div class="row"><input id="pq" type="search" placeholder="🔍 苗字・会社名（複数可：大野 田中 佐々木）" oninput="PK.q=this.value;pkList()"><select id="po" style="max-width:46%" onchange="PK.org=this.value;pkList()"><option value="">所属：すべて</option><option value="__self">自社</option>${orgs.map(o=>`<option value="${esc(o)}">${esc(coName(o))}</option>`).join('')}</select></div>
    <div class="row" style="flex-wrap:wrap"><button id="pkfree" aria-pressed="false" onclick="pkFree()">未配置のみ</button><button onclick="pkFixed()">固定メンバーを選択</button><button onclick="pkAll()">表示中をすべて選択</button></div>
    <div id="pkl" style="max-height:46vh;overflow:auto"></div>
