@@ -104,7 +104,7 @@ th.today{box-shadow:inset 0 -4px 0 var(--pri)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
 .sheet h4{margin:0 0 10px;font-size:17px}
-.pkc{border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin-bottom:6px;background:#f4f8fc}.pkc .cr{display:flex;align-items:center;gap:6px;margin:0;color:var(--txt);font-size:14px;padding:2px 0}.pkc .cr .cn{flex:1;min-width:0}.pkc .cr input[type=checkbox],.pkc .ppl input{width:20px;min-height:20px;flex:none}.pkc .cr input.pn{width:56px;flex:none;text-align:center;min-height:30px;padding:0 4px}.pkc .ppl{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:2px}.pkc .ppl label{display:flex;align-items:center;gap:4px;margin:0;font-size:14px;color:var(--txt)}.pkc .co{margin:0 0 2px}.pkc small{color:var(--sub)}.sheet.dense .pkc input[type=checkbox]{width:18px;min-height:18px}.sheet.dense .pkc input.pn{width:50px;min-height:26px;font-size:13px}.sheet.dense .pkc .cr,.sheet.dense .pkc .ppl label{font-size:13px}
+.pkc{border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin-bottom:6px;background:#f4f8fc}.pkc .cr{display:flex;align-items:center;gap:6px;margin:0;color:var(--txt);font-size:14px;padding:2px 0}.pkc .cr .cn{flex:1;min-width:0}.pkc .cr input[type=checkbox],.pkc .ppl input{width:20px;min-height:20px;flex:none}.pkc .cr input.pn{width:56px;flex:none;text-align:center;min-height:30px;padding:0 4px}.pkc .ppl{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:2px}.pkc .ppl label{display:flex;align-items:center;gap:4px;margin:0;font-size:14px;color:var(--txt)}.pkt{float:right;font-size:15px;font-weight:400;color:var(--sub)}.pkt b{font-size:20px;color:var(--pri)}.pkc .co{margin:0 0 2px}.pkc .off{opacity:.5}.stp{flex:none;min-width:30px;width:30px;padding:0!important;font-weight:700}.sheet.dense .stp{min-height:30px;font-size:14px}.pkc .cr input.pn{width:44px}.pkc small{color:var(--sub)}.sheet.dense .pkc input[type=checkbox]{width:18px;min-height:18px}.sheet.dense .pkc input.pn{width:50px;min-height:26px;font-size:13px}.sheet.dense .pkc .cr,.sheet.dense .pkc .ppl label{font-size:13px}
 .sheet.dense{padding:10px 12px;max-height:94vh;font-size:13px}.sheet.dense h4{font-size:14px;margin:0 0 6px}.sheet.dense input,.sheet.dense select{min-height:32px;font-size:14px;padding:0 8px;border-radius:8px}.sheet.dense button{min-height:32px;padding:0 10px;font-size:13px;border-radius:8px}.sheet.dense label{font-size:11px;margin:6px 0 2px}.sheet.dense .row{margin-top:4px;gap:6px}.sheet.dense .co{font-size:12px}.sheet.dense .chips{gap:4px;margin-top:4px}.sheet.dense .chip{font-size:12px;padding:2px 8px;min-height:0}.sheet.dense .pkr{font-size:13px;padding:1px 0;gap:6px}.sheet.dense .pkr input{width:18px;min-height:18px}.sheet.dense #pkl button.ap{width:36px;min-height:26px;font-size:12px;border-width:1px;border-radius:6px}.sheet.dense #pkl{max-height:58vh!important}.sheet.dense #fl{max-height:36vh!important}.sheet.dense #fg{max-height:26vh!important}.sheet.dense .fr,.sheet.dense .fgr{font-size:13px!important;padding:2px 0!important;gap:8px!important}.sheet.dense .fr input,.sheet.dense .fgr input[type=checkbox]{width:18px!important;min-height:18px!important}.sheet.dense .fgr input[inputmode=numeric]{width:52px!important;min-height:26px}.sheet.dense #pgt button.ap{width:44px;min-height:28px;border-width:1px;font-size:12px}
 .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .opts button{min-height:56px;font-weight:600;color:#fff;border:0}
@@ -2763,6 +2763,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pull(); 
 function modal(html){ $('#modal').innerHTML='<div class="modal" onclick="if(event.target===this)closeM()"><div class="sheet">'+html+'</div></div>'; }
 /* 人数の欄は、全角で入れても半角に直す（入力方式の切り替えをしなくてよいように、数字欄も文字欄として扱う） */
 document.addEventListener('focusout',e=>{ const t=e.target; if(t&&t.tagName==='INPUT'&&t.getAttribute('inputmode')==='numeric'){ const v=zen(t.value).replace(/[^0-9.]/g,''); if(v!==t.value) t.value=v; } },true);
+function stepN(b,dl){ const i=b.parentElement.querySelector('input[inputmode=numeric]'); if(!i) return; i.value=Math.max(1,(parseInt(zen(i.value))||1)+dl); i.dispatchEvent(new Event('change',{bubbles:true})); }
 function modalD(html){ modal(html); const s=document.querySelector("#modal .sheet"); if(s) s.classList.add("dense"); }
 function closeM(){ $('#modal').innerHTML=''; }
 function go(v){ S.view=v; save(); render(); }
@@ -2999,8 +3000,8 @@ function editFixed(sid){
   modalD(`<h4>${esc(site(sid).name)} の固定メンバー</h4><input id="fq" type="search" placeholder="🔍 氏名・会社名で検索" oninput="fixFilter()">
    <div id="fl" style="max-height:45vh;overflow:auto;margin-top:8px">${ws.map(w=>`<label class="fr" data-t="${esc([w.name,w.full,w.org].join(' ').toLowerCase())}" style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:16px;padding:6px 0;margin:0;border-bottom:1px solid var(--line)"><input type="checkbox" style="width:26px;min-height:26px;flex:none" value="${w.id}" ${sel.has(w.id)?'checked':''}>${esc(w.name)}</label>`).join('')||'<div class="co">職人が未登録です</div>'}</div>
    <label style="margin-top:10px">会社（人数）</label><input id="fgq" type="search" placeholder="🔍 会社名で検索（複数可）" oninput="fixFilter()">
-   <div id="fg" style="max-height:24vh;overflow:auto">${orgs.map(o=>{ const g=gl.find(x=>x.org===o); return `<div class="fgr" data-org="${esc(o)}" data-t="${esc((o+' '+coName(o)).toLowerCase())}" style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:16px;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" aria-label="${esc(coName(o))}" style="width:26px;min-height:26px;flex:none" ${g?'checked':''}><span style="flex:1;min-width:0">${esc(coName(o))}</span><input type="text" inputmode="numeric" autocomplete="off" min="1" aria-label="人数" style="width:64px;flex:none;text-align:center" value="${g?g.n:1}"><span>名</span></div>`; }).join('')||'<div class="co">登録済みの会社はまだありません</div>'}</div>
-   <div class="row" style="margin-top:6px"><input id="fgo" list="fgl" placeholder="会社名を追加（入力か選ぶ）" autocomplete="off"><datalist id="fgl">${orgs.map(o=>`<option value="${esc(o)}">`).join('')}</datalist><input id="fgn" type="text" inputmode="numeric" autocomplete="off" min="1" value="1" aria-label="人数" style="flex:none;width:58px"><button style="flex:none" onclick="fgAdd('${sid}')">追加</button></div>
+   <div id="fg" style="max-height:24vh;overflow:auto">${orgs.map(o=>{ const g=gl.find(x=>x.org===o); return `<div class="fgr" data-org="${esc(o)}" data-t="${esc((o+' '+coName(o)).toLowerCase())}" style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:16px;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" aria-label="${esc(coName(o))}" style="width:26px;min-height:26px;flex:none" ${g?'checked':''}><span style="flex:1;min-width:0">${esc(coName(o))}</span><button type="button" class="stp" aria-label="人数を減らす" onclick="stepN(this,-1)">－</button><input type="text" inputmode="numeric" autocomplete="off" min="1" aria-label="人数" style="width:46px;flex:none;text-align:center" value="${g?g.n:1}"><button type="button" class="stp" aria-label="人数を増やす" onclick="stepN(this,1)">＋</button><span>名</span></div>`; }).join('')||'<div class="co">登録済みの会社はまだありません</div>'}</div>
+   <div class="row" style="margin-top:6px"><input id="fgo" list="fgl" placeholder="会社名を追加（入力か選ぶ）" autocomplete="off"><datalist id="fgl">${orgs.map(o=>`<option value="${esc(o)}">`).join('')}</datalist><button type="button" class="stp" aria-label="人数を減らす" onclick="stepN(this,-1)">－</button><input id="fgn" type="text" inputmode="numeric" autocomplete="off" min="1" value="1" aria-label="人数" style="flex:none;width:46px;text-align:center"><button type="button" class="stp" aria-label="人数を増やす" onclick="stepN(this,1)">＋</button><button style="flex:none" onclick="fgAdd('${sid}')">追加</button></div>
    <div class="row" style="margin-top:12px"><button class="pri" style="flex:1" onclick="saveFixed('${sid}',false)">保存</button><button class="pri" style="flex:1" onclick="saveFixed('${sid}',true)">保存して今週の平日に配置</button></div>
    <div class="row"><button style="flex:1" onclick="editFixed()">戻る</button></div>`);
 }
@@ -3082,7 +3083,7 @@ function planBody(){
     <div class="cr1"><label class="akl"><input type="checkbox" ${ak?'checked':''} ${holidayFor(s.id,d)||!ed?'disabled':''} onchange="setAke('${s.id}','${d}',this.checked)">${esc(akeText(s,d))}</label><input class="hpn" autocomplete="off" inputmode="text" aria-label="${md(d)}の予定(希望)人数" placeholder="予定人数" title="予定(希望)人数。例：8 または 8〜10" value="${esc(hp.num?hopeText({...hp,x:''}):'')}" ${ed?'':'disabled'} oninput="setHopeBad(this)" onchange="setPlan(this,'${s.id}','${d}')"><input type="text" id="nt_${s.id}" style="${ak&&l.length&&!nt.trim()?'border-color:var(--ng)':''}" placeholder="${ak?'📝 備考（空けの日に配置する場合は必須）':'📝 備考（例：型枠作成、搬入あり）'}" value="${esc(nt)}" ${ed?'':'disabled'} oninput="setNote('${s.id}','${d}',this.value)" onchange="noteDone('${s.id}','${d}')"></div>
     ${ak&&l.length&&!nt.trim()?'<div class="warn" style="margin:4px 0 0">空けの日に配置しているため、備考の記入が必要です。</div>':''}
     ${ak&&!l.length?'':`<div class="chips">${l.map(x=>chip(x,s.id)).join('')||'<span class="co">まだ配置がありません</span>'}</div>`}
-    <div class="cact">${ed?`<button class="pri cadd" onclick="openPicker('${s.id}')">＋ 作業員を追加</button><button onclick="placeFixed('${s.id}')">${fx?`固定を配置（${fx}）`:'固定を配置'}</button><button onclick="editFixed('${s.id}')">${fx?'固定編集':'固定設定'}</button>`:''}${stepRow(s.id)}</div></div>`;
+    <div class="cact">${ed?`<button class="pri cadd" onclick="openPicker('${s.id}')">＋ 作業員を追加</button><button onclick="placeFixed('${s.id}')">${fx?`固定を配置（${fx}）`:'固定を配置'}</button><button onclick="editFixed('${s.id}')">${fx?'固定編集':'固定設定'}</button><button onclick="openAkeSched('${s.id}')">空け日を入力</button>`:''}${stepRow(s.id)}</div></div>`;
   }).join('');
   return `${sites.length?`<div class="row" style="justify-content:flex-end">${ed?`<button class="mini" onclick="PL.re=true;render()">並び替え${ord.length?'（固定中）':''}</button>`:''}<button class="mini" onclick="openAll(true)">全部開く</button><button class="mini" onclick="openAll(false)">全部閉じる</button></div>${cards}`:'<div class="warn">この日に選べる現場がありません。「設定」で現場を登録してください。</div>'}
   ${list('年休',lv,'style="background:#fde7c8;color:#7a4a00"')}${list('振休',fr)}${list('空け',st)}${list('その他休み',off)}
@@ -3133,18 +3134,18 @@ let PK={sid:'',q:'',org:'',sel:new Set(),init:new Set()};
 function openPicker(sid){
   const c=me(), a=c.assign[S.date]||{};
   const cur=c.workers.filter(w=>!w.grp&&a[w.id]===sid).map(w=>w.id);
-  PK={sid,q:'',org:'',gt:'f',free:false,sel:new Set(cur),init:new Set(cur)};
+  PK={sid,q:'',org:'',gt:'f',free:false,sel:new Set(cur),init:new Set(cur),pseen:new Set(cur),hseen:new Map(),gseen:new Map()};
   const orgs=[...new Set(c.workers.map(w=>w.org).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'ja'));
-  modalD(`<h4>${esc(site(sid).name)}　${md(S.date)} に入れる人</h4>
+  modalD(`<h4>${esc(site(sid).name)}　${md(S.date)} に入れる人<span id="pkt" class="pkt"></span></h4>
    <div id="pkc" class="pkc" style="display:none"></div>
    <div class="row"><input id="pq" type="search" placeholder="🔍 苗字・会社名（複数可：大野 田中 佐々木）" oninput="PK.q=this.value;pkList()"><select id="po" style="max-width:46%" onchange="PK.org=this.value;pkList()"><option value="">所属：すべて</option><option value="__self">自社</option>${orgs.map(o=>`<option value="${esc(o)}">${esc(coName(o))}</option>`).join('')}</select></div>
    <div class="row" style="flex-wrap:wrap"><button id="pkfree" aria-pressed="false" onclick="pkFree()">未配置のみ</button><button onclick="pkFixed()">固定メンバーを選択</button><button onclick="pkAll()">表示中をすべて選択</button></div>
    <div id="pkl" style="max-height:46vh;overflow:auto"></div>
    <div style="border-top:1px solid var(--line);margin-top:8px"><label>氏名が決まっていないとき：会社名と人数だけで追加</label>
    <div class="row" id="pgt" style="align-items:center"><span class="co">時間帯</span>${[['f','全日'],['a','AM'],['p','PM']].map(([k,l])=>`<button type="button" class="ap${k==='f'?' pri':''}" data-t="${k}" onclick="pgTime('${k}')">${l}</button>`).join('')}</div>
-   <div class="row"><input id="pgo" placeholder="会社名（入力か▼で選ぶ）" autocomplete="off" oninput="pgType()"><button type="button" style="flex:none" aria-label="登録済みの会社から選ぶ" onclick="pgAll()">▼</button><input id="pgn" type="text" inputmode="numeric" autocomplete="off" min="1" value="1" aria-label="人数" style="flex:none;width:58px"><button style="flex:none;white-space:nowrap" onclick="pkGroup()">追加</button></div>
+   <div class="row"><input id="pgo" placeholder="会社名（入力か▼で選ぶ）" autocomplete="off" oninput="pgType()"><button type="button" style="flex:none" aria-label="登録済みの会社から選ぶ" onclick="pgAll()">▼</button><button type="button" class="stp" aria-label="人数を減らす" onclick="stepN(this,-1)">－</button><input id="pgn" type="text" inputmode="numeric" autocomplete="off" min="1" value="1" aria-label="人数" style="flex:none;width:46px;text-align:center"><button type="button" class="stp" aria-label="人数を増やす" onclick="stepN(this,1)">＋</button><button style="flex:none;white-space:nowrap" onclick="pkGroup()">追加</button></div>
    <div id="pgc" class="chips"></div></div>
-   <div class="row" style="margin-top:10px"><button class="pri" style="flex:1" onclick="commitPicker()">決定（<span id="pkn">0</span>名を選択中）</button><button onclick="closeM()">閉じる</button></div>`);
+   <div class="row" style="margin-top:10px"><button class="pri" style="flex:1" onclick="commitPicker()">決定（合計 <span id="pkn">0</span>名）</button><button onclick="closeM()">閉じる</button></div>`);
   pkList();
 }
 /* 検索：「大野　田中　佐々木」のように空白や読点で区切って複数入力すると、どれかに当てはまる人をまとめて表示する */
@@ -3176,23 +3177,42 @@ function pkList(){
     else if(pkBusy(v)) tag=`<small style="color:#b26a00">${esc(describe(v))}</small>`;
     return `<label class="pkr"><input type="checkbox" ${PK.sel.has(w.id)?'checked':''} ${ng?'disabled':''} onchange="pkTog('${w.id}',this.checked)"><span class="pkn">${esc(w.name)}${newMark(c,w,PK.sid,S.date)}${tag?` ${tag}`:''}</span><span class="pkb">${pkAP(w.id,'a',slot(v,'a')===PK.sid)}${pkAP(w.id,'p',slot(v,'p')===PK.sid)}${pkMvBtn(w.id,!!(v&&v.mv&&v.s===PK.sid))}</span></label>`;
   }).join('')||`<div class="co" style="padding:10px">${PK.free?'未配置の作業員はいません':'該当する作業員がいません'}</div>`;
-  $('#pkn').textContent=PK.sel.size; pkCur();
+  pkCur();
 }
 /* この現場に、いま配置されている人と会社。会社は人数を直したり、チェックを外して外したりできる（すぐ反映） */
 function pkCur(){
-  const e=$('#pkc'); if(!e) return; const c=me(), a=c.assign[S.date]||{}, sid=PK.sid;
-  const fr=c.workers.filter(w=>w.grp&&a[w.id]&&!isRest(a[w.id])&&aSite(a[w.id])===sid);
-  const fl=[...PK.sel].map(id=>c.workers.find(w=>w.id===id)).filter(Boolean);
-  const hf=c.workers.filter(w=>!w.grp&&a[w.id]&&typeof a[w.id]==='object'&&!a[w.id].mv&&(a[w.id].a===sid||a[w.id].p===sid));
-  const lst=$('#pkl'); if(!fr.length&&!fl.length&&!hf.length){ e.innerHTML=''; e.style.display='none'; if(lst) lst.style.removeProperty('max-height'); return; }
+  const e=$('#pkc'); if(!e) return; const c=me(), a=c.assign[S.date]||{}, sid=PK.sid, lst=$('#pkl');
+  PK.sel.forEach(id=>PK.pseen.add(id));
+  const act=w=>a[w.id]&&!isRest(a[w.id])&&aSite(a[w.id])===sid;
+  c.workers.filter(w=>w.grp&&act(w)).forEach(w=>PK.gseen.set(w.id,{...a[w.id]}));
+  c.workers.filter(w=>!w.grp&&a[w.id]&&typeof a[w.id]==='object'&&!a[w.id].mv&&(a[w.id].a===sid||a[w.id].p===sid)).forEach(w=>PK.hseen.set(w.id,a[w.id].a===sid?'a':'p'));
+  const hl=[...PK.hseen].map(([id,k])=>({w:c.workers.find(x=>x.id===id),k})).filter(x=>x.w);
+  const hon=new Set(hl.filter(x=>slot(a[x.w.id],x.k)===sid&&typeof a[x.w.id]==='object').map(x=>x.w.id));
+  const pl=[...PK.pseen].filter(id=>!hon.has(id)).map(id=>c.workers.find(w=>w.id===id)).filter(Boolean);
+  const gl=[...PK.gseen].map(([id,v])=>({w:c.workers.find(x=>x.id===id),v})).filter(x=>x.w);
+  const gOn=gl.filter(({w})=>act(w)), gN=gOn.reduce((t,{w})=>t+(a[w.id].n||1)*(grpT(a[w.id])==='f'?1:.5),0), fm=x=>String(Math.round(x*10)/10);
+  const tot=PK.sel.size+hon.size*.5+gN; $('#pkn').textContent=fm(tot); $('#pkt').innerHTML='合計 <b>'+fm(tot)+'名</b>';
+  if(!pl.length&&!hl.length&&!gl.length){ e.innerHTML=''; e.style.display='none'; if(lst) lst.style.removeProperty('max-height'); return; }
   const tn=v=>({a:'AM',p:'PM'}[grpT(v)]||'全日');
-  const ppl=[...fl.map(w=>`<label><input type="checkbox" checked aria-label="外す" onchange="pkTog('${w.id}',false);pkList()">${esc(w.name)}</label>`),...hf.map(w=>{ const k=a[w.id].a===sid?'a':'p'; return `<label><input type="checkbox" checked aria-label="外す" onchange="pkSlot('${w.id}','${k}')">${esc(w.name)}<small>(${k==='a'?'AM':'PM'})</small></label>`; })].join('');
-  const rows=fr.map(w=>`<label class="cr"><input type="checkbox" checked aria-label="外す" onchange="pkCoOff('${w.id}')"><span class="cn">${esc(coName(w.org))} <small>${tn(a[w.id])}</small></span><input class="pn" type="text" inputmode="numeric" autocomplete="off" value="${a[w.id].n||1}" aria-label="人数" onchange="pkCoN('${w.id}',this.value)"><span>名</span></label>`).join('');
-  e.style.display=''; e.innerHTML=`<div class="co"><b>この現場の配置</b>（個人 ${fl.length+hf.length}名／会社 ${fr.reduce((t,w)=>t+(a[w.id].n||1),0)}名）　チェックを外すと外れます</div>${rows}${ppl?`<div class="ppl">${ppl}</div>`:''}`;
+  const ppl=[...pl.map(w=>{ const on=PK.sel.has(w.id); return `<label class="${on?'':'off'}"><input type="checkbox" ${on?'checked':''} aria-label="配置する" onchange="pkTog('${w.id}',this.checked);pkList()">${esc(w.name)}</label>`; }),...hl.map(x=>{ const on=hon.has(x.w.id); return `<label class="${on?'':'off'}"><input type="checkbox" ${on?'checked':''} aria-label="配置する" onchange="pkSlot('${x.w.id}','${x.k}')">${esc(x.w.name)}<small>(${x.k==='a'?'AM':'PM'})</small></label>`; })].join('');
+  const rows=gl.map(({w,v})=>{ const on=act(w), cur=on?a[w.id]:v; return `<label class="cr ${on?'':'off'}"><input type="checkbox" ${on?'checked':''} aria-label="配置する" onchange="pkCoTog('${w.id}',this.checked)"><span class="cn">${esc(coName(w.org))} <small>${tn(cur)}</small></span><button type="button" class="stp" aria-label="人数を減らす" onclick="stepN(this,-1)">－</button><input class="pn" type="text" inputmode="numeric" autocomplete="off" value="${cur.n||1}" aria-label="人数" onchange="pkCoN('${w.id}',this.value)"><button type="button" class="stp" aria-label="人数を増やす" onclick="stepN(this,1)">＋</button><span>名</span></label>`; }).join('');
+    e.style.display=''; e.innerHTML=`<div class="co"><b>この現場の配置</b>　内訳：個人 ${fm(PK.sel.size+hon.size*.5)}名＋会社 ${fm(gN)}名（AM・PMは0.5人で数えます）　チェックを外しても名前は残ります</div>${rows}${ppl?`<div class="ppl">${ppl}</div>`:''}`;
   if(lst) lst.style.setProperty('max-height','calc(58vh - '+e.offsetHeight+'px)','important');
 }
-function pkCoN(id,v){ const c=me(), x=(c.assign[S.date]||{})[id]; if(!x||typeof x!=='object') return; x.n=Math.max(1,parseInt(zen(v))||1); markChange(S.date); touch(); $('#pc').innerHTML=planBody(); pkCur(); }
-function pkCoOff(id){ const c=me(); delete (c.assign[S.date]||{})[id]; markChange(S.date); touch(); $('#pc').innerHTML=planBody(); pkCur(); }
+function pkCoN(id,v){
+  const c=me(), n=Math.max(1,parseInt(zen(v))||1), x=(c.assign[S.date]||{})[id];
+  if(x&&typeof x==='object'&&aSite(x)===PK.sid){ x.n=n; markChange(S.date); touch(); $('#pc').innerHTML=planBody(); }
+  else if(PK.gseen.has(id)) PK.gseen.get(id).n=n;
+  pkCur();
+}
+function pkCoTog(id,on){
+  const c=me(), d=S.date; c.assign[d]=c.assign[d]||{};
+  if(on){
+    if(!akeOk(PK.sid,d)){ pkCur(); return; }
+    const v=PK.gseen.get(id); if(!v){ pkCur(); return; } c.assign[d][id]={...v};
+  }else{ const x=c.assign[d][id]; if(x&&typeof x==='object') PK.gseen.set(id,{...x}); delete c.assign[d][id]; }
+  markChange(d); touch(); $('#pc').innerHTML=planBody(); pkCur();
+}
 /* 選択画面の AM／PM：押すとすぐ、その現場の午前／午後に入れる（外す）。他の現場に入っていれば確認が出る */
 const pkAP=(id,k,on)=>`<button type="button" class="ap${on?' on':''}" style="${on?`background:${siteColor(PK.sid)};border-color:${siteColor(PK.sid)};color:#fff`:''}" onclick="event.preventDefault();pkSlot('${id}','${k}')">${k==='a'?'AM':'PM'}</button>`;
 const pkMvBtn=(id,on)=>`<button type="button" class="ap${on?' on':''}" style="${on?`background:${siteColor(PK.sid)};border-color:${siteColor(PK.sid)};color:#fff`:''}" onclick="event.preventDefault();pkMv('${id}')">移動</button>`;
@@ -3205,9 +3225,9 @@ function pkMv(id){
     if(why&&!confirm(w.name+'は'+why+'。\nこの現場への移動に変えますか？')) return;
     a[id]={s:sid,mv:true};
   }
-  markChange(d); touch(); PK.sel.delete(id); PK.init.delete(id); $('#pc').innerHTML=planBody(); pkList();
+  markChange(d); touch(); PK.sel.delete(id); PK.init.delete(id); PK.pseen.delete(id); $('#pc').innerHTML=planBody(); pkList();
 }
-function pkSlot(id,k){ chkSlot(id,k,PK.sid); if($('#pkl')){ const c=me(); PK.sel.delete(id); PK.init.delete(id); pkList(); } }
+function pkSlot(id,k){ chkSlot(id,k,PK.sid); if($('#pkl')){ const c=me(); PK.sel.delete(id); PK.init.delete(id); PK.pseen.delete(id); pkList(); } }
 /* 他の現場の枠を持っている（午前・午後どちらかが他現場、または移動）作業員は、この現場には入れない */
 function pkBusy(v){
   if(!v||isRest(v)) return false;
@@ -3220,7 +3240,7 @@ function pkTog(id,on){
     const why=isRest(v)?REST[v]+'が登録されています':pkBusy(v)?'「'+describe(v)+'」に配置されています':'';
     if(why&&!confirm(w.name+'は'+why+'。\nこの現場に配置しなおしますか？')){ pkList(); return; }
     PK.sel.add(id);
-  } else PK.sel.delete(id); $('#pkn').textContent=PK.sel.size; }
+  } else PK.sel.delete(id); pkCur(); }
 function pkFixed(){
   const c=me(), a=c.assign[S.date]||{}; let n=0;
   ((c.fixed||{})[PK.sid]||[]).forEach(id=>{ if(!isRest(a[id])&&!pkBusy(a[id])&&c.workers.some(w=>w.id===id&&!onLeave(w,S.date))){ PK.sel.add(id); n++; } });
@@ -3246,6 +3266,37 @@ function setAke(sid,d,on){
     ids.forEach(id=>{ const nv=dropSite(a[id],sid); if(nv===undefined) delete a[id]; else a[id]=nv; }); c.ake[d][sid]=true;
   }else if(sunAke(site(sid),d)) c.ake[d][sid]=false; else delete c.ake[d][sid];
   markChange(d); touch(); render();
+}
+/* 空けの日を、期間でまとめて入力・解除する（日ごとの「空け」と同じデータ）。いま空けにしてある日は、下に並べて1日ずつ解除もできる */
+function openAkeSched(sid){
+  const c=me(), s=site(sid), d0=S.date, lim=addDays(today(),-1), days=[];
+  for(let i=0;i<120;i++){ const d=addDays(lim,i); if(akeMark(c,sid,d)===true) days.push(d); }
+  modal(`<h4>${esc(s.name)}　空け日の入力</h4>
+   <div class="row" style="align-items:center"><input id="akf" type="date" value="${d0}" aria-label="開始日"><span>〜</span><input id="akt" type="date" value="${d0}" aria-label="終了日"></div>
+   <div class="co" style="margin:4px 0">1日だけの場合は、終了日を同じにします。最大93日まで。</div>
+   <div class="row"><button class="pri" style="flex:1" onclick="akeRange('${sid}',true)">この期間を空けにする</button><button style="flex:1" onclick="akeRange('${sid}',false)">この期間の空けを解除</button></div>
+   <label>いま空けにしてある日（押すと解除）</label>
+   <div class="chips">${days.map(d=>`<button class="chip" onclick="akeOne('${sid}','${d}')">${md(d)}(${WD[parse(d).getDay()]}) ✕</button>`).join('')||'<span class="co">ありません</span>'}</div>
+   <div class="row" style="margin-top:12px"><button style="flex:1" onclick="closeM()">閉じる</button></div>`);
+}
+function akeOne(sid,d){ const c=me(); if(sunAke(site(sid),d)) (c.ake=c.ake||{}, c.ake[d]=c.ake[d]||{}, c.ake[d][sid]=false); else if(c.ake&&c.ake[d]) delete c.ake[d][sid]; markChange(d); touch(); render(); openAkeSched(sid); }
+function akeRange(sid,on){
+  const f=$('#akf').value, t=$('#akt').value; if(!f||!t) return alert('開始日と終了日を入れてください');
+  if(t<f) return alert('終了日が開始日より前です');
+  const days=[]; for(let d=f; d<=t&&days.length<94; d=addDays(d,1)) days.push(d);
+  if(days.length>93) return alert('期間が長すぎます（93日まで）');
+  const c=me(); c.ake=c.ake||{};
+  if(on){
+    const hit=days.filter(d=>!holidayFor(sid,d)).reduce((n,d)=>n+Object.keys(c.assign[d]||{}).filter(id=>inSite((c.assign[d]||{})[id],sid)).length,0);
+    if(hit&&!confirm('この期間に、この現場に配置されている延べ'+hit+'名分を外して、空けにします。よろしいですか？')) return;
+  }
+  days.forEach(d=>{
+    if(holidayFor(sid,d)) return; c.ake[d]=c.ake[d]||{};
+    if(on){ const a=c.assign[d]||{}; Object.keys(a).filter(id=>inSite(a[id],sid)).forEach(id=>{ const nv=dropSite(a[id],sid); if(nv===undefined) delete a[id]; else a[id]=nv; }); c.ake[d][sid]=true; }
+    else if(sunAke(site(sid),d)) c.ake[d][sid]=false; else delete c.ake[d][sid];
+    markChange(d);
+  });
+  touch(); render(); openAkeSched(sid);
 }
 /* 状態：選んでいなければ開始日で判定する */
 const phaseOf=s=>s.doneAt?'end':s.phase?(s.phase==='pre'?'pre':'now'):(siteSpan(s).first||'')>today()?'pre':'now';
