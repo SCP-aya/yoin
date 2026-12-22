@@ -58,7 +58,7 @@ button.smh{flex:1;min-width:0;text-align:left;border:0;background:transparent;pa
 .smp input{flex:1;min-width:0;padding:0 4px}.smp .co{margin:0;flex:none}
 @media (min-width:700px){ .smt{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name period done"} .smp input{flex:none;width:150px} }
 /* 要員配置の現場カード：1行にまとめて詰める */
-.cr1{display:flex;gap:8px;align-items:center;margin-top:2px}.cr1>input{flex:1;min-width:0}.cr1 .akl{flex:none;margin:0;gap:4px}
+.cr1{display:flex;gap:8px;align-items:center;margin-top:2px}.cr1>input{flex:1;min-width:0}.cr1>input.hpn{flex:none;width:78px;text-align:center}.cr1 .akl{flex:none;margin:0;gap:4px}
 .cact{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.cact>button{flex:none;white-space:nowrap}.cact>.cadd{flex:1 0 auto}
 .cact .step{flex:1 0 100%;margin:0;gap:4px}.cact .step b{font-size:13px}.cact .step button{min-width:0}
 .card.site .chips{margin-top:4px}.card.site .sinfo{min-height:22px;padding:0;font-size:13px}
@@ -2868,8 +2868,9 @@ function pick(wid,date){
   if(leaveStop(w,date)) return;
   const avail=S.sites.filter(s=>siteActive(s,date)||inSite(cur,s.id)||akeSet(s.id,date)).sort(kindSort);
   const gr=w.grp?`<label>人数</label><div class="row"><button onclick="$('#gn').value=Math.max(1,+$('#gn').value-1)">－</button><input id="gn" type="number" inputmode="numeric" min="1" style="text-align:center" value="${cur&&cur.n||1}"><button onclick="$('#gn').value=+$('#gn').value+1">＋</button></div><label>時間帯</label><select id="gt">${[['f','全日'],['a','AM'],['p','PM']].map(([k,l])=>`<option value="${k}" ${grpT(cur)===k?'selected':''}>${l}</option>`).join('')}</select><label>現場</label>`:'';
+  const half=w.grp&&cur&&!isRest(cur)&&grpT(cur)!=='f'?`<div class="co" style="margin-top:6px">いまは${grpT(cur)==='a'?'AM':'PM'} ${cur.n||1}名です。時間帯を${grpT(cur)==='a'?'PM':'AM'}にして現場を押すと、いまの分は残したまま、別の枠として追加されます。</div>`:'';
   const mv=!!(cur&&cur.mv), mvBtn=w.grp||!avail.length?'':`<button id="mvb" class="mvb${mv?' on':''}" onclick="tglMv()">🚚 移動<small>押してから行き先を選ぶ</small></button>`;
-  modal(`<h4>${esc(w.name)}　${md(date)}(${WD[parse(date).getDay()]})</h4>${gr}${mvBtn}<div class="opts">`+
+  modal(`<h4>${esc(w.name)}　${md(date)}(${WD[parse(date).getDay()]})</h4>${gr}${half}${mvBtn}<div class="opts">`+
     avail.map(s=>`<button class="sb" data-n="${esc(s.name)}" style="background:${siteColor(s.id)}" onclick="pickSite('${wid}','${date}','${s.id}')">${mv?'移動→':''}${esc(s.name)}</button>`).join('')+
     `<button style="background:#d98a00" onclick="setA('${wid}','${date}','${LEAVE}')">年休</button>
      <button style="background:#7a5cb8" onclick="setA('${wid}','${date}','${FURI}')">振休</button>
@@ -2897,7 +2898,24 @@ function setA(wid,date,v){
   const w=c.workers.find(x=>x.id===wid);
   if(v===null) delete c.assign[date][wid];
   else if(typeof v==='string'&&v.startsWith('mv:')) c.assign[date][wid]={s:v.slice(3),mv:true};
-  else if(w.grp&&!isRest(v)) c.assign[date][wid]=grpVal($('#gt').value,v,Math.max(1,parseInt($('#gn').value)||1));
+  else if(w.grp&&!isRest(v)){
+    const t=$('#gt').value, n=Math.max(1,parseInt($('#gn').value)||1), cur=c.assign[date][wid]; let id=wid;
+    /* 同じ会社・同じ現場の枠：全日とAM・PMは重ねない。同じ時間帯が別の枠にすでにあれば、その人数を置き換える。
+       反対の時間帯（AMがある日にPM）を選んだ場合は、いまの分を残して別の枠として追加する */
+    const same=c.workers.filter(x=>x.grp&&x.org===w.org&&x.id!==wid), at=x=>c.assign[date][x.id], live=x=>at(x)&&!isRest(at(x))&&aSite(at(x))===v;
+    if(t==='f') same.forEach(x=>{ if(live(x)&&grpT(at(x))!=='f') delete c.assign[date][x.id]; });
+    else{
+      same.forEach(x=>{ if(live(x)&&grpT(at(x))==='f') delete c.assign[date][x.id]; });
+      const hit=same.find(x=>live(x)&&grpT(at(x))===t);
+      if(hit) id=hit.id;
+      else if(cur&&!isRest(cur)&&grpT(cur)!=='f'&&grpT(cur)!==t){
+        let g=same.find(x=>!at(x));
+        if(!g){ g={id:uid(),name:w.name,org:w.org,grp:true}; c.workers.push(g); }
+        id=g.id;
+      }
+    }
+    c.assign[date][id]=grpVal(t,v,n);
+  }
   else c.assign[date][wid]=v;
   markChange(date);
   touch(); closeM(); render();
@@ -3056,7 +3074,7 @@ function planBody(){
     /* 開いたカードは、ペンだけが編集。余白を押すと閉じる */
     const top=`<div class="card site" data-sid="${s.id}" onclick="cardTap(event,'${s.id}')" style="border-left:6px solid ${siteColor(s.id)};${ak?'background:#f1f3f5':''}"><div class="chd"><button class="shd" onclick="tglSite('${s.id}')" aria-expanded="true"><span class="nmx">▾ ${esc(s.name)}</span></button>`;
     return `${secHd(sites,i)}${top}${s.memo?`<div class="co sinfo-v">${esc(s.memo)}</div>`:''}${ed?`<button class="pen" onclick="openQuick('site','${s.id}')" aria-label="現場情報を編集" title="現場情報を編集">✎</button>`:''}<span class="gap"></span>${hopeBadge(hp,n)}</div>
-    <div class="cr1"><label class="akl"><input type="checkbox" ${ak?'checked':''} ${holidayFor(s.id,d)||!ed?'disabled':''} onchange="setAke('${s.id}','${d}',this.checked)">${esc(akeText(s,d))}</label><input type="text" id="nt_${s.id}" style="${ak&&l.length&&!nt.trim()?'border-color:var(--ng)':''}" placeholder="${ak?'📝 備考（空けの日に配置する場合は必須）':'📝 備考（例：型枠作成、搬入あり）'}" value="${esc(nt)}" ${ed?'':'disabled'} oninput="setNote('${s.id}','${d}',this.value)" onchange="noteDone('${s.id}','${d}')"></div>
+    <div class="cr1"><label class="akl"><input type="checkbox" ${ak?'checked':''} ${holidayFor(s.id,d)||!ed?'disabled':''} onchange="setAke('${s.id}','${d}',this.checked)">${esc(akeText(s,d))}</label><input class="hpn" autocomplete="off" inputmode="text" aria-label="${md(d)}の予定(希望)人数" placeholder="予定人数" title="予定(希望)人数。例：8 または 8〜10" value="${esc(hp.num?hopeText({...hp,x:''}):'')}" ${ed?'':'disabled'} oninput="setHopeBad(this)" onchange="setPlan(this,'${s.id}','${d}')"><input type="text" id="nt_${s.id}" style="${ak&&l.length&&!nt.trim()?'border-color:var(--ng)':''}" placeholder="${ak?'📝 備考（空けの日に配置する場合は必須）':'📝 備考（例：型枠作成、搬入あり）'}" value="${esc(nt)}" ${ed?'':'disabled'} oninput="setNote('${s.id}','${d}',this.value)" onchange="noteDone('${s.id}','${d}')"></div>
     ${ak&&l.length&&!nt.trim()?'<div class="warn" style="margin:4px 0 0">空けの日に配置しているため、備考の記入が必要です。</div>':''}
     ${ak&&!l.length?'':`<div class="chips">${l.map(x=>chip(x,s.id)).join('')||'<span class="co">まだ配置がありません</span>'}</div>`}
     <div class="cact">${ed?`<button class="pri cadd" onclick="openPicker('${s.id}')">＋ 作業員を追加</button><button onclick="placeFixed('${s.id}')">${fx?`固定を配置（${fx}）`:'固定を配置'}</button><button onclick="editFixed('${s.id}')">${fx?'固定編集':'固定設定'}</button>`:''}${stepRow(s.id)}</div></div>`;
@@ -4217,7 +4235,7 @@ function setPlan(el,sid,d){
   if(v){ r.b[0]=r.b[0]||{}; r.b[0].n=v; delete r.x; }
   if(!r.x&&!Object.keys(r.b).length) delete me().hope[sid][d];
   touch();
-  const card=el.closest('.card'), b=card&&card.querySelector('.shd .cnt');
+  const card=el.closest('.card'), b=card&&card.querySelector('.cnt');
   if(b) b.outerHTML=hopeBadge(hopeOf(sid,d),cnt(dayInfo(d).by[sid]||[]));
 }
 
