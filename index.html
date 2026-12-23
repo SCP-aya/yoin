@@ -259,6 +259,8 @@ button.shd{flex-wrap:wrap;row-gap:0}.shd>.nmx{flex:1;min-width:0}.shd>.cnt{order
 #gw .nm .tr{display:inline;margin-left:4px;font-size:10px}
 #gw .cell{width:58px;min-height:30px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:12px;padding:2px}
 #gw .cp{font-size:10px;padding:0 2px;min-height:26px;white-space:nowrap}
+.card.rest{background:#e4e7eb!important;border-left-color:#aab2bd!important;color:#6b7280}
+.card.rest .nmx,.card.rest h3{color:#6b7280}
 </style>
 </head>
 <body>
@@ -3089,21 +3091,23 @@ function planBody(){
   const d=S.date, c=me(), {by,un,off,lv,fr,st,hun}=dayInfo(d), ed=canEdit();
   const chip=(it,sid)=>`<button class="chip" onclick="pick('${it.w.id}','${d}')">${esc(it.w.name)}${typeof sid==='string'&&!it.mv?newMark(c,it.w,sid,d):''}${it.w.grp?' '+(it.h||it.n)+'名':''}${it.tag?`<small style="color:#b26a00;font-weight:700">${it.tag}</small>`:''}</button>`;
   const list=(title,l,extra='')=>l.length?`<div class="card"><h3><span>${title}</span><span class="cnt" ${extra}>${cnt(l)}名</span></h3><div class="chips">${l.map(chip).join('')}</div></div>`:'';
-  /* その日が「空け」の現場は下に（その他作業のまとまりは最後のまま） */
+  /* 休工日・空けで配置もない現場は、その他作業よりさらに下にグレーで並べる（並び替えの画面では、もとの順のまま） */
+  const rs=s=>!(by[s.id]||[]).length&&isAke(s.id,d);
   const ord=c.siteOrder||[], ox=s=>{ const i=ord.indexOf(s.id); return i<0?1e6:i; };
-  const sites=S.sites.filter(s=>siteActive(s,d)||by[s.id]||akeSet(s.id,d)).sort((a,b)=>(a.kind==='work')-(b.kind==='work')||(ord.length?ox(a)-ox(b):0)||isAke(a.id,d)-isAke(b.id,d)||((by[a.id]||[]).length===0)-((by[b.id]||[]).length===0)||kindSort(a,b));
+  const sites=S.sites.filter(s=>siteActive(s,d)||by[s.id]||akeSet(s.id,d)).sort((a,b)=>(PL.re&&ed?0:rs(a)-rs(b))||(a.kind==='work')-(b.kind==='work')||(ord.length?ox(a)-ox(b):0)||isAke(a.id,d)-isAke(b.id,d)||((by[a.id]||[]).length===0)-((by[b.id]||[]).length===0)||kindSort(a,b));
   if(PL.re&&ed&&sites.length) return reorderHtml(sites,ord.length>0);
+  const restHd=i=>rs(sites[i])?(i===0||!rs(sites[i-1])?'<div class="sec">休工・施工なし</div>':''):secHd(sites,i);
   const cards=sites.map((s,i)=>{
     const l=by[s.id]||[];const fx=((c.fixed||{})[s.id]||[]).filter(id=>c.workers.some(w=>w.id===id)).length+fixedHeads(c,s.id);const nt=(((c.notes||{})[d]||{})[s.id])||'';const ak=isAke(s.id,d), open=isOpen(s.id);
     const hp=hopeOf(s.id,d), n=cnt(l);
     const short=ak&&!l.length?esc(akeText(s,d)):l.length?l.map(x=>esc(x.w.name)+(x.w.grp?(x.h||x.n)+'名':'')+(x.tag?'('+(x.tag==='午前'?'AM':x.tag==='午後'?'PM':x.tag)+')':'')+(!x.mv&&!x.w.grp&&isNewAt(c,x.w.id,s.id,d)?'<b style="color:#e53935">新</b>':'')).join('、'):'<span style="color:var(--ng)">未配置</span>';
     const head=`<button class="shd" onclick="tglSite('${s.id}')" aria-expanded="${open}"><span class="nmx">${open?'▾':'▸'} ${esc(s.name)}</span>${!open&&nt?`<span class="snote" title="${esc(nt)}">📝${esc(nt)}</span>`:''}${hopeBadge(hp,n)}</button>`;
-    const box=`<div class="card site" data-sid="${s.id}" style="border-left:6px solid ${siteColor(s.id)};${ak?'background:#f1f3f5':''}">${head}`;
-    if(!open) return `${secHd(sites,i)}${box}<div class="sum" onclick="tglSite('${s.id}')">${short}</div></div>`;
+    const box=`<div class="card site${rs(s)?' rest':''}" data-sid="${s.id}" style="border-left:6px solid ${siteColor(s.id)};${ak?'background:#f1f3f5':''}">${head}`;
+    if(!open) return `${restHd(i)}${box}<div class="sum" onclick="tglSite('${s.id}')">${short}</div></div>`;
     /* 開いたカードは、現場名の横に現場情報、右端に人数 */
     /* 開いたカードは、ペンだけが編集。余白を押すと閉じる */
-    const top=`<div class="card site" data-sid="${s.id}" onclick="cardTap(event,'${s.id}')" style="border-left:6px solid ${siteColor(s.id)};${ak?'background:#f1f3f5':''}"><div class="chd"><button class="shd" onclick="tglSite('${s.id}')" aria-expanded="true"><span class="nmx">▾ ${esc(s.name)}</span></button>`;
-    return `${secHd(sites,i)}${top}${s.memo?`<div class="co sinfo-v">${esc(s.memo)}</div>`:''}${ed?`<button class="pen" onclick="openQuick('site','${s.id}')" aria-label="現場情報を編集" title="現場情報を編集">✎</button>`:''}<span class="gap"></span>${hopeBadge(hp,n)}</div>
+    const top=`<div class="card site${rs(s)?' rest':''}" data-sid="${s.id}" onclick="cardTap(event,'${s.id}')" style="border-left:6px solid ${siteColor(s.id)};${ak?'background:#f1f3f5':''}"><div class="chd"><button class="shd" onclick="tglSite('${s.id}')" aria-expanded="true"><span class="nmx">▾ ${esc(s.name)}</span></button>`;
+    return `${restHd(i)}${top}${s.memo?`<div class="co sinfo-v">${esc(s.memo)}</div>`:''}${ed?`<button class="pen" onclick="openQuick('site','${s.id}')" aria-label="現場情報を編集" title="現場情報を編集">✎</button>`:''}<span class="gap"></span>${hopeBadge(hp,n)}</div>
     <div class="cr1"><label class="akl"><input type="checkbox" ${ak?'checked':''} ${holidayFor(s.id,d)||!ed?'disabled':''} onchange="setAke('${s.id}','${d}',this.checked)">${esc(akeText(s,d))}</label><input class="hpn" autocomplete="off" inputmode="text" aria-label="${md(d)}の予定(希望)人数" placeholder="予定人数" title="予定(希望)人数。例：8 または 8〜10" value="${esc(hp.num?hopeText({...hp,x:''}):'')}" ${ed?'':'disabled'} oninput="setHopeBad(this)" onchange="setPlan(this,'${s.id}','${d}')"><input type="text" id="nt_${s.id}" style="${ak&&l.length&&!nt.trim()?'border-color:var(--ng)':''}" placeholder="${ak?'📝 備考（空けの日に配置する場合は必須）':'📝 備考（例：型枠作成、搬入あり）'}" value="${esc(nt)}" ${ed?'':'disabled'} oninput="setNote('${s.id}','${d}',this.value)" onchange="noteDone('${s.id}','${d}')"></div>
     ${ak&&l.length&&!nt.trim()?'<div class="warn" style="margin:4px 0 0">空けの日に配置しているため、備考の記入が必要です。</div>':''}
     ${ak&&!l.length?'':`<div class="chips">${l.map(x=>chip(x,s.id)).join('')||'<span class="co">まだ配置がありません</span>'}</div>`}
@@ -3460,8 +3464,9 @@ function group(items,sid){
 function vDay(){
   const d=S.date, {by,off,un,lv,fr,st}=dayData(d), w=parse(d).getDay();
   const total=Object.values(by).reduce((a,b)=>a+cnt(b),0);
-  const vs=S.sites.filter(s=>siteActive(s,d)||by[s.id]||akeSetAny(s.id,d)).sort(kindSort);
-  const cards=vs.map((s,i)=>{const l=by[s.id]||[];const per=(s.dates&&s.dates.length)?` <span class="per">単発 ${s.dates.map(md).join('・')}</span>`:(s.start||s.end)?` <span class="per">${s.start?md(s.start):''}〜${s.end?md(s.end):''}</span>`:'';return `${secHd(vs,i)}<div class="card" style="border-left:6px solid ${siteColor(s.id)}"><h3><span>${esc(s.name)}${per}</span>${hopeBadge(hopeOf(s.id,d),cnt(l))}</h3>${s.memo?`<div class="co" style="margin:-4px 0 4px">${esc(s.memo)}</div>`:''}${l.length&&akeAny(s.id,d)?'<div class="co" style="font-weight:700;color:var(--ng)">空けの日ですが配置があります（備考を確認）</div>':''}${l.length?group(l,s.id):akeAny(s.id,d)?'<div class="co" style="font-weight:700">'+esc(akeText(s,d))+'</div>':'<div class="co">配置なし</div>'}${noteHtml(s.id,d)}${fixedHtml(s.id,d)}</div>`}).join('');
+  const rs=s=>!(by[s.id]||[]).length&&akeAny(s.id,d);
+  const vs=S.sites.filter(s=>siteActive(s,d)||by[s.id]||akeSetAny(s.id,d)).sort((a,b)=>rs(a)-rs(b)||kindSort(a,b));
+  const cards=vs.map((s,i)=>{const l=by[s.id]||[];const per=(s.dates&&s.dates.length)?` <span class="per">単発 ${s.dates.map(md).join('・')}</span>`:(s.start||s.end)?` <span class="per">${s.start?md(s.start):''}〜${s.end?md(s.end):''}</span>`:'';return `${rs(s)?(i===0||!rs(vs[i-1])?'<div class="sec">休工・施工なし</div>':''):secHd(vs,i)}<div class="card${rs(s)?' rest':''}" style="border-left:6px solid ${siteColor(s.id)}"><h3><span>${esc(s.name)}${per}</span>${hopeBadge(hopeOf(s.id,d),cnt(l))}</h3>${s.memo?`<div class="co" style="margin:-4px 0 4px">${esc(s.memo)}</div>`:''}${l.length&&akeAny(s.id,d)?'<div class="co" style="font-weight:700;color:var(--ng)">空けの日ですが配置があります（備考を確認）</div>':''}${l.length?group(l,s.id):akeAny(s.id,d)?'<div class="co" style="font-weight:700">'+esc(akeText(s,d))+'</div>':'<div class="co">配置なし</div>'}${noteHtml(s.id,d)}${fixedHtml(s.id,d)}</div>`}).join('');
   return `<div class="bar"><button onclick="S.date=addDays(S.date,-1);save();render()">◀</button><div class="t">${d.replace(/-/g,'/')}(${WD[w]})　配置 ${total}名 ${stTag(d)}</div><button onclick="S.date=today();save();render()">今日</button><button onclick="S.date=addDays(S.date,1);save();render()">▶</button></div>
   ${holidaysOn(d).length?`<div class="warn">休工日：${holidaysOn(d).map(h=>esc(h.name)+'（'+(h.site?esc((site(h.site)||{name:'削除済'}).name):'全現場')+'）').join('、')}</div>`:''}
   ${S.sites.length?cards:'<div class="warn">現場が未登録です。「設定」で追加してください。</div>'}
