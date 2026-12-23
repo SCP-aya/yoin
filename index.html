@@ -261,9 +261,8 @@ button.shd{flex-wrap:wrap;row-gap:0}.shd>.nmx{flex:1;min-width:0}.shd>.cnt{order
 #gw thead th{min-width:0;width:auto;font-size:11px;white-space:nowrap}
 #gw thead th.nm{width:auto}
 #gw .cell{display:block;width:100%;min-width:56px;max-width:7.5em;min-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;padding:2px 3px}
-#gw thead th.sun{font-size:10px;padding:1px}
-#gw td.sun{padding:1px}
-#gw td.sun .cell{min-width:26px;max-width:3em;font-size:10px;padding:1px}
+#gw td.sun .cell{min-width:52px;max-width:5.5em}
+#gw th.sun,#gw td.sun{border-right:2px solid #9aa5b1}
 #fb,#fo{flex:1 1 0!important;width:auto;min-width:0!important}
 @media (min-width:700px){#gw td:not(.sun) .cell{max-width:14em}}
 </style>
@@ -2792,36 +2791,53 @@ function renderNav(){
   const t=isPrime()?[['day','日別'],['week','週間'],['hope','現場スケジュール'],['sum','集計'],['rep','日報・売上'],['sites','現場一覧'],['log','履歴'],['set','設定']]:[['plan','要員配置'],['hope','現場スケジュール'],['input','作業員別'],['sum','集計'],['rep','日報・売上'],['sites','現場一覧'],['log','履歴'],['set','設定']];
   $('#nav').innerHTML=t.map(([k,l])=>`<button class="${S.view===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
 }
+/* 「空け」は休みではなく、その他作業の現場「空け」に配置する。現場がなければ1回だけ作り、以前の休み区分の「空け」は移し替える */
+const isAkeWork=s=>!!s&&s.kind==='work'&&s.name==='空け';
+function moveStby(){
+  if(!S.role||isPrime()||!canEdit()||!S.sites.length) return;
+  const c=me(), old=Object.values(c.assign||{}).some(a=>Object.values(a).includes(STBY));
+  let s=S.sites.find(isAkeWork), changed=false;
+  if(!s){ if(S.akeSite&&!old) return; s={id:'work_ake',name:'空け',full:'空け',kind:'work'}; S.sites.push(s); changed=true; }
+  S.akeSite=1;
+  if(old){ Object.values(c.assign).forEach(a=>Object.keys(a).forEach(w=>{ if(a[w]===STBY) a[w]=s.id; })); changed=true; }
+  if(changed) touch();
+}
 function render(){
-  relabel(); renderHead();
+  moveStby(); relabel(); renderHead();
   if(!S.role&&S.view!=='set') S.view='set';
   if(isPrime()&&(S.view==='input'||S.view==='plan')) S.view='day';
   if(S.role&&!isPrime()&&(S.view==='day'||S.view==='week')) S.view='plan';
   renderNav();
   document.body.classList.toggle('vplan',S.view==='plan'); document.body.dataset.v=S.view;
+  { const g=$('#gw'); if(g) GS={w:g.dataset.w,x:g.scrollLeft,y:g.scrollTop}; }
   $('#app').innerHTML=({plan:vPlan,input:vInput,day:vDay,week:vWeek,sum:vSum,rep:vRep,sites:vSites,set:vSet,hope:vHope,log:vLog})[S.view]();
   if(S.view==='set'){ drawQR(); drawRealQR(); }
+  { const g=$('#gw'); if(g&&GS&&GS.w===S.week){ g.scrollLeft=GS.x; g.scrollTop=GS.y; } }
   $('#fab').style.display=S.role&&canEdit()?'block':'none';
   if(!canEdit()&&['input','rep','sites'].includes(S.view)) $('#app').querySelectorAll('input:not([type=search]),textarea').forEach(e=>e.disabled=true);
 }
 
 /* ---------- 配置入力 (協力会社) ---------- */
+/* 作業員別は週で区切らず、表示の先頭の週から6週間分を横にスクロールして見る */
+const gridDays=()=>[...Array(42)].map((_,i)=>addDays(S.week,i));
+function gridHead(days){ const td=today(); return days.map(d=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})${hTag(d)}<br>${stTag(d)}<br><button class="cp" title="前日と同じ" onclick="copyPrev('${d}')">前日と同じ</button></th>`}).join(''); }
+let GS=null; /* 表のスクロール位置（描き直しても戻らないようにする） */
 function vInput(){
-  const c=me(), days=[...Array(7)].map((_,i)=>addDays(S.week,i)), td=today();
+  const c=me(), days=gridDays();
   if(!S.sites.length) return '<div class="warn">現場が未登録です。「設定」で現場を追加してください（1次から共有される場合は「更新」を押してください）。</div>';
-  const head=days.map((d,i)=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}${w===0?'<br>':''}(${WD[w]})${hTag(d)}<br>${stTag(d)}<br><button class="cp" title="前日と同じ" onclick="copyPrev('${d}')">${w===0?'同じ':'前日と同じ'}</button></th>`}).join('');
+  const head=gridHead(days);
   const orgs=[...new Set(c.workers.map(x=>x.org).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
   const fo=S.fo||'', q=S.q||'';
-  return `<div class="bar"><button onclick="shiftWeek(-7)">◀ 前週</button><div class="t">${md(days[0])} 〜 ${md(days[6])}</div><button onclick="S.week=monday(today());render()">今週</button><button onclick="shiftWeek(7)">次週 ▶</button></div>
+  return `<div class="bar"><button onclick="shiftWeek(-7)">◀ 前週</button><div class="t">${md(days[0])} 〜 ${md(days[days.length-1])}</div><button onclick="S.week=monday(today());render();const g=$('#gw');if(g)g.scrollLeft=0">今週</button><button onclick="shiftWeek(7)">次週 ▶</button></div>
   <div class="bar"><input id="q" style="flex:1;min-width:150px" type="search" placeholder="🔍 氏名・会社名で検索" value="${esc(q)}" oninput="S.q=this.value;drawGrid()">
    ${baseOpts(c).length?`<select id="fb" style="flex:none;min-width:110px" onchange="S.fb=this.value;drawGrid()"><option value="">拠点：すべて</option>${baseOpts(c).map(b=>`<option value="${esc(b)}" ${(S.fb||'')===b?'selected':''}>${esc(b)}</option>`).join('')}</select>`:''}
    <select id="fo" style="flex:1;min-width:150px" onchange="S.fo=this.value;drawGrid()"><option value="">所属：すべて</option><option value="__self" ${fo==='__self'?'selected':''}>自社（所属なし）</option>${orgs.map(o=>`<option value="${esc(o)}" ${fo===o?'selected':''}>${esc(coName(o))}</option>`).join('')}</select></div>
-  <div class="grid-wrap" id="gw">${gridHtml(days,head)}</div>
+  <div class="grid-wrap" id="gw" data-w="${S.week}">${gridHtml(days,head)}</div>
   <div class="bar" style="margin-top:10px"><button class="pri" onclick="editWorker()">＋ 職人を追加</button><button onclick="editGroup()">＋ 人数だけの枠を追加</button><button onclick="editFixed()">現場の固定メンバー</button></div>`;
 }
 function drawGrid(){
-  const days=[...Array(7)].map((_,i)=>addDays(S.week,i)), td=today();
-  const head=days.map(d=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}${w===0?'<br>':''}(${WD[w]})${hTag(d)}<br>${stTag(d)}<br><button class="cp" title="前日と同じ" onclick="copyPrev('${d}')">${w===0?'同じ':'前日と同じ'}</button></th>`}).join('');
+  const days=gridDays();
+  const head=gridHead(days);
   $('#gw').innerHTML=gridHtml(days,head);
 }
 const aSite=a=>a&&typeof a==='object'?(a.s||a.a||a.p):a;
@@ -2882,8 +2898,8 @@ function gridHtml(days,head){
     const cls=a===LEAVE?'cell lv':isRest(a)?'cell off':s?'cell set':'cell';
     const st=s?`style="background:${siteColor(s.id)}"`:'';
     const split=a&&typeof a==='object'&&(a.a||a.p), mvv=a&&typeof a==='object'&&a.mv;
-    const label=isRest(a)?REST[a]:split?'前'+(a.a?esc((site(a.a)||{name:'?'}).name):'—')+' 後'+(a.p?esc((site(a.p)||{name:'?'}).name):'—')+(w.grp?` ×${a.n||1}`:''):mvv?'移動→'+esc(s?s.name:'?'):s?esc(s.name)+(w.grp?` ×${a.n||1}`:''):a?'(削除済)':'＋';
-    return `<td class="${parse(d).getDay()===0?'sun':''}"><button class="${cls}" ${st} title="${label==='＋'?'':label}" onclick="pick('${w.id}','${d}')">${label}</button></td>`}).join('')+'</tr>').join('');
+    const label=isRest(a)?REST[a]:split?'前'+(a.a?esc((site(a.a)||{name:'?'}).name):'—')+'<br>後'+(a.p?esc((site(a.p)||{name:'?'}).name):'—')+(w.grp?` ×${a.n||1}`:''):mvv?'移動→'+esc(s?s.name:'?'):s?esc(s.name)+(w.grp?` ×${a.n||1}`:''):a?'(削除済)':'＋';
+    return `<td class="${parse(d).getDay()===0?'sun':''}"><button class="${cls}" ${st} title="${label==='＋'?'':label.replace('<br>',' / ')}" onclick="pick('${w.id}','${d}')">${label}</button></td>`}).join('')+'</tr>').join('');
   return `<table><thead><tr><th class="nm">職人</th>${head}</tr></thead><tbody>${rows||`<tr><td colspan="8" class="empty">${c.workers.length?'該当する職人がいません':'職人が未登録です'}</td></tr>`}</tbody></table>`;
 }
 function shiftWeek(n){ S.week=addDays(S.week,n); save(); render(); }
@@ -2898,7 +2914,6 @@ function pick(wid,date){
     avail.map(s=>`<button class="sb" data-n="${esc(s.name)}" style="background:${siteColor(s.id)}" onclick="pickSite('${wid}','${date}','${s.id}')">${mv?'移動→':''}${esc(s.name)}</button>`).join('')+
     `<button style="background:#d98a00" onclick="setA('${wid}','${date}','${LEAVE}')">年休</button>
      <button style="background:#7a5cb8" onclick="setA('${wid}','${date}','${FURI}')">振休</button>
-     <button style="background:#4f6b7a" onclick="setA('${wid}','${date}','${STBY}')">空け</button>
      <button style="background:#777" onclick="setA('${wid}','${date}','${OFF}')">その他休み</button>
      <button style="background:#fff;color:var(--ng);border:1px solid var(--ng)" onclick="setA('${wid}','${date}',null)">クリア</button></div>
      ${w.grp||!avail.length?'':`<label>午前・午後で現場を分ける（各現場に0.5人で数える）</label>
@@ -3207,7 +3222,7 @@ function pkVisible(){
 function pkAll(){
   const a=me().assign[S.date]||{}; let n=0, skip=0;
   pkVisible().forEach(w=>{ const v=a[w.id]; if(isRest(v)||pkBusy(v)){ skip++; return; } PK.sel.add(w.id); n++; });
-  pkList(); if(skip) alert('他の現場や休み（年休・振休・空け）が入っている'+skip+'名は選ばずに残しました（名前の横のチェックで個別に選べます）');
+  pkList(); if(skip) alert('他の現場や休み（年休・振休）が入っている'+skip+'名は選ばずに残しました（名前の横のチェックで個別に選べます）');
 }
 function pkList(){
   const c=me(), a=c.assign[S.date]||{};
@@ -3505,7 +3520,7 @@ function qSync(){
   const lo=document.getElementById('qloa'); if(lo) Q.loa=lo.checked;
   const k=document.getElementById('qlk'); if(k) Q.lskip=k.checked;
 }
-/* wk: 'f'=名前で探す・新規登録, 'e'=登録内容を直す, 'l'=休み（年休・振休・空け） */
+/* wk: 'f'=名前で探す・新規登録, 'e'=登録内容を直す, 'l'=休み（年休・振休） */
 function qBlank(){ return {name:'',moto:'',short:'',memo:'',start:'',end:'',type:'tent',dates:[],id:'',via:false,wid:'',wname:'',wk:'f',force:false,grp:false,neworg:'',lsel:[],lq:'',ld1:'',ld2:'',lskip:true,lcancel:false,lkind:LEAVE}; }
 /* tab: 'site'|'worker' / id: 現場のid（指定すると、その現場の更新画面を開く） */
 function openQuick(tab,id){
@@ -3566,7 +3581,7 @@ function qSiteRes(){
 }
 function qWorkerRes(){
   const q=(Q.wname||'').trim();
-  if(!q) return '<div class="co">名前を入れてください。登録済みならここに出ます。なければ、そのまま新規登録できます。</div><button class="qadd" onclick="qWk(\'l\')">休み（年休・振休・空け）の登録・取消</button>';
+  if(!q) return '<div class="co">名前を入れてください。登録済みならここに出ます。なければ、そのまま新規登録できます。</div><button class="qadd" onclick="qWk(\'l\')">休み（年休・振休）の登録・取消</button>';
   const yr=new Date().getFullYear();
   const l=me().workers.filter(w=>qMatch(w,q)).sort((x,y)=>(x.org||'').localeCompare(y.org||'','ja')||x.name.localeCompare(y.name,'ja'));
   const hits=l.length?'<div class="co">登録済み（タップして更新）</div>'+l.map(w=>`<button class="qhit" onclick="qEditW('${w.id}')"><b>${esc(w.name)}</b> <small>${w.grp?'人数枠':esc(coName(w.org)||'自社')}</small></button>`).join(''):'';
@@ -3617,7 +3632,7 @@ function drawQuick(){
     body=`${ok}<div class="row" style="margin-bottom:6px"><button onclick="qBackW()">← 名前の入力に戻る</button></div>
      <label>作業員（複数名で検索可：大野 田中）</label><input id="qlq" type="search" placeholder="🔍 苗字・会社名" value="${esc(Q.lq||'')}" oninput="qLeaveList()" autocomplete="off">
      <div id="qll" style="max-height:30vh;overflow:auto;margin-top:6px"></div>
-     <div class="qt3">${[LEAVE,FURI,STBY].map(k=>`<button class="${Q.lkind===k?'on':''}" onclick="qKind('${k}')">${REST[k]}</button>`).join('')}</div>
+     <div class="qt3">${[LEAVE,FURI].map(k=>`<button class="${Q.lkind===k?'on':''}" onclick="qKind('${k}')">${REST[k]}</button>`).join('')}</div>
      <label>日付（終了日は、続けて取るときだけ）</label><div class="row"><input type="date" id="ql1" value="${esc(Q.ld1||'')}"><span>〜</span><input type="date" id="ql2" value="${esc(Q.ld2||'')}"></div>
      <label class="qchk"><input type="checkbox" id="qlk" ${Q.lskip?'checked':''}>期間のとき土日を除く</label>
      <div class="qt"><button class="${!Q.lcancel?'on':''}" onclick="qLc(false)">${REST[Q.lkind]}を登録</button><button class="${Q.lcancel?'on':''}" onclick="qLc(true)">${REST[Q.lkind]}を取り消す</button></div>
@@ -3686,7 +3701,7 @@ function qSaveWorkerEdit(){
   }
   touch(); Q.ok='「'+name+'」を更新しました。続けて登録・更新できます'; Q.wid=''; Q.wk='f'; Q.wname=''; Q.force=false; render(); drawQuick();
 }
-/* 休み（年休・振休・空け）の登録・取り消し（複数名×期間）。日付が1日だけのときは土日でもそのまま登録する */
+/* 休み（年休・振休）の登録・取り消し（複数名×期間）。日付が1日だけのときは土日でもそのまま登録する */
 function qSaveLeave(){
   qSync(); const c=me();
   const ws=Q.lsel.map(id=>c.workers.find(w=>w.id===id)).filter(Boolean);
@@ -3827,7 +3842,7 @@ function sumData(days){
     const t={name:w.name,full:fullOf(w),work:0,lv:0,fr:0,st:0,off:0};
     days.forEach(d=>{ const v=aW(c,d,w); if(!v||(v===LOA&&parse(d).getDay()===0)) return;
       if(v===LEAVE) t.lv++; else if(v===FURI) t.fr++; else if(v===STBY) t.st++; else if(v===OFF||v===LOA) t.off++;
-      else t.work+=Math.min(1,parts(v).filter(p=>site(p.sid)).reduce((s,p)=>s+p.w,0)); });
+      else { const ps=parts(v).filter(p=>site(p.sid)), sum=l=>Math.min(1,l.reduce((s,p)=>s+p.w,0)); t.work+=sum(ps.filter(p=>!isAkeWork(site(p.sid)))); t.st+=sum(ps.filter(p=>isAkeWork(site(p.sid)))); } });
     own.push(t);
   }));
   return {
