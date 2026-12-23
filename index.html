@@ -253,14 +253,19 @@ button.shd{flex-wrap:wrap;row-gap:0}.shd>.nmx{flex:1;min-width:0}.shd>.cnt{order
 /* 作業員別の表：拠点は名前の横、列は狭く（名前の列は中身の幅、日の列は固定幅で折り返す） */
 #gw table{min-width:0}
 #gw th,#gw td{padding:2px}
-#gw thead th{min-width:0;width:60px;font-size:11px}
 #gw th.nm,#gw td.nm{min-width:0;max-width:none;width:auto;white-space:nowrap;padding:1px 5px;font-size:13px}
-#gw thead th.nm{width:auto}
 #gw .nm .tr{display:inline;margin-left:4px;font-size:10px}
-#gw .cell{width:58px;min-height:30px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:12px;padding:2px}
 #gw .cp{font-size:10px;padding:0 2px;min-height:26px;white-space:nowrap}
 .card.rest{background:#e4e7eb!important;border-left-color:#aab2bd!important;color:#6b7280}
 .card.rest .nmx,.card.rest h3{color:#6b7280}
+#gw thead th{min-width:0;width:auto;font-size:11px;white-space:nowrap}
+#gw thead th.nm{width:auto}
+#gw .cell{display:block;width:100%;min-width:56px;max-width:7.5em;min-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;padding:2px 3px}
+#gw thead th.sun{font-size:10px;padding:1px}
+#gw td.sun{padding:1px}
+#gw td.sun .cell{min-width:26px;max-width:3em;font-size:10px;padding:1px}
+#fb,#fo{flex:1 1 0!important;width:auto;min-width:0!important}
+@media (min-width:700px){#gw td:not(.sun) .cell{max-width:14em}}
 </style>
 </head>
 <body>
@@ -2804,7 +2809,7 @@ function render(){
 function vInput(){
   const c=me(), days=[...Array(7)].map((_,i)=>addDays(S.week,i)), td=today();
   if(!S.sites.length) return '<div class="warn">現場が未登録です。「設定」で現場を追加してください（1次から共有される場合は「更新」を押してください）。</div>';
-  const head=days.map((d,i)=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})${hTag(d)}<br>${stTag(d)}<br><button class="cp" onclick="copyPrev('${d}')">前日と同じ</button></th>`}).join('');
+  const head=days.map((d,i)=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}${w===0?'<br>':''}(${WD[w]})${hTag(d)}<br>${stTag(d)}<br><button class="cp" title="前日と同じ" onclick="copyPrev('${d}')">${w===0?'同じ':'前日と同じ'}</button></th>`}).join('');
   const orgs=[...new Set(c.workers.map(x=>x.org).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
   const fo=S.fo||'', q=S.q||'';
   return `<div class="bar"><button onclick="shiftWeek(-7)">◀ 前週</button><div class="t">${md(days[0])} 〜 ${md(days[6])}</div><button onclick="S.week=monday(today());render()">今週</button><button onclick="shiftWeek(7)">次週 ▶</button></div>
@@ -2816,7 +2821,7 @@ function vInput(){
 }
 function drawGrid(){
   const days=[...Array(7)].map((_,i)=>addDays(S.week,i)), td=today();
-  const head=days.map(d=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})${hTag(d)}<br>${stTag(d)}<br><button class="cp" onclick="copyPrev('${d}')">前日と同じ</button></th>`}).join('');
+  const head=days.map(d=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}${w===0?'<br>':''}(${WD[w]})${hTag(d)}<br>${stTag(d)}<br><button class="cp" title="前日と同じ" onclick="copyPrev('${d}')">${w===0?'同じ':'前日と同じ'}</button></th>`}).join('');
   $('#gw').innerHTML=gridHtml(days,head);
 }
 const aSite=a=>a&&typeof a==='object'?(a.s||a.a||a.p):a;
@@ -2877,8 +2882,8 @@ function gridHtml(days,head){
     const cls=a===LEAVE?'cell lv':isRest(a)?'cell off':s?'cell set':'cell';
     const st=s?`style="background:${siteColor(s.id)}"`:'';
     const split=a&&typeof a==='object'&&(a.a||a.p), mvv=a&&typeof a==='object'&&a.mv;
-    const label=isRest(a)?REST[a]:split?'午前'+(a.a?esc((site(a.a)||{name:'?'}).name):'—')+'<br>午後'+(a.p?esc((site(a.p)||{name:'?'}).name):'—')+(w.grp?` ×${a.n||1}`:''):mvv?'移動→'+esc(s?s.name:'?'):s?esc(s.name)+(w.grp?` ×${a.n||1}`:''):a?'(削除済)':'＋';
-    return `<td><button class="${cls}" ${st} onclick="pick('${w.id}','${d}')">${label}</button></td>`}).join('')+'</tr>').join('');
+    const label=isRest(a)?REST[a]:split?'前'+(a.a?esc((site(a.a)||{name:'?'}).name):'—')+' 後'+(a.p?esc((site(a.p)||{name:'?'}).name):'—')+(w.grp?` ×${a.n||1}`:''):mvv?'移動→'+esc(s?s.name:'?'):s?esc(s.name)+(w.grp?` ×${a.n||1}`:''):a?'(削除済)':'＋';
+    return `<td class="${parse(d).getDay()===0?'sun':''}"><button class="${cls}" ${st} title="${label==='＋'?'':label}" onclick="pick('${w.id}','${d}')">${label}</button></td>`}).join('')+'</tr>').join('');
   return `<table><thead><tr><th class="nm">職人</th>${head}</tr></thead><tbody>${rows||`<tr><td colspan="8" class="empty">${c.workers.length?'該当する職人がいません':'職人が未登録です'}</td></tr>`}</tbody></table>`;
 }
 function shiftWeek(n){ S.week=addDays(S.week,n); save(); render(); }
@@ -3470,6 +3475,7 @@ function vDay(){
   return `<div class="bar"><button onclick="S.date=addDays(S.date,-1);save();render()">◀</button><div class="t">${d.replace(/-/g,'/')}(${WD[w]})　配置 ${total}名 ${stTag(d)}</div><button onclick="S.date=today();save();render()">今日</button><button onclick="S.date=addDays(S.date,1);save();render()">▶</button></div>
   ${holidaysOn(d).length?`<div class="warn">休工日：${holidaysOn(d).map(h=>esc(h.name)+'（'+(h.site?esc((site(h.site)||{name:'削除済'}).name):'全現場')+'）').join('、')}</div>`:''}
   ${S.sites.length?cards:'<div class="warn">現場が未登録です。「設定」で追加してください。</div>'}
+  ${un.length?`<div class="card"><h3><span>未配置の社員</span><span class="cnt" style="background:#fdecef;color:var(--ng)">${cnt(un)}名</span></h3>${group(un)}</div>`:''}
   ${lv.length?`<div class="card"><h3><span>年休</span><span class="cnt" style="background:#fde7c8;color:#7a4a00">${cnt(lv)}名</span></h3>${group(lv)}</div>`:''}
   ${fr.length?`<div class="card"><h3><span>振休</span><span class="cnt">${cnt(fr)}名</span></h3>${group(fr)}</div>`:''}
   ${st.length?`<div class="card"><h3><span>空け</span><span class="cnt">${cnt(st)}名</span></h3>${group(st)}</div>`:''}
