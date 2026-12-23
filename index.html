@@ -264,7 +264,7 @@ button.shd{flex-wrap:wrap;row-gap:0}.shd>.nmx{flex:1;min-width:0}.shd>.cnt{order
 #gw td.sun .cell{min-width:52px;max-width:5.5em}
 #gw th.sun,#gw td.sun{border-right:2px solid #9aa5b1}
 #fb,#fo{flex:1 1 0!important;width:auto;min-width:0!important}
-@media (min-width:700px){#gw td:not(.sun) .cell{max-width:14em}}
+@media (min-width:700px){#gw table{min-width:100%;width:100%}#gw th.nm,#gw td.nm{width:1%}#gw td .cell,#gw td.sun .cell{max-width:none;font-size:12px}}
 </style>
 </head>
 <body>
@@ -2818,8 +2818,8 @@ function render(){
 }
 
 /* ---------- 配置入力 (協力会社) ---------- */
-/* 作業員別は週で区切らず、表示の先頭の週から6週間分を横にスクロールして見る */
-const gridDays=()=>[...Array(42)].map((_,i)=>addDays(S.week,i));
+/* 作業員別は1週間ごと */
+const gridDays=()=>[...Array(7)].map((_,i)=>addDays(S.week,i));
 function gridHead(days){ const td=today(); return days.map(d=>{const w=parse(d).getDay();return `<th class="${w===6?'sat':w===0?'sun':''} ${d===td?'today':''}">${md(d)}(${WD[w]})${hTag(d)}<br>${stTag(d)}<br><button class="cp" title="前日と同じ" onclick="copyPrev('${d}')">前日と同じ</button></th>`}).join(''); }
 let GS=null; /* 表のスクロール位置（描き直しても戻らないようにする） */
 function vInput(){
@@ -2959,12 +2959,17 @@ function setA(wid,date,v){
   markChange(date);
   touch(); closeM(); render();
 }
+/* コピー元は、直前の「日曜でなく、配置が入っている日」（14日前まで） */
+function prevSrc(date){
+  const c=me(); for(let i=1;i<=14;i++){ const p=addDays(date,-i); if(parse(p).getDay()!==0&&Object.values(c.assign[p]||{}).some(v=>parts(v).some(x=>site(x.sid)))) return p; }
+  return null;
+}
 function copyPrev(date){
-  const c=me(), prev=addDays(date,-1), src=c.assign[prev]||{};
+  const c=me(), prev=prevSrc(date)||addDays(date,-1), src=c.assign[prev]||{};
   c.assign[date]=c.assign[date]||{};
   let n=0; c.workers.forEach(w=>{ if(onLeave(w,date)) return; const pp=parts(src[w.id]); if(pp.some(p=>p.mv||!siteActive(site(p.sid),date)||isAke(p.sid,date))) return; if(src[w.id]&&!c.assign[date][w.id]){c.assign[date][w.id]=typeof src[w.id]==='object'?{...src[w.id]}:src[w.id];n++} });
   const pn=(c.notes||{})[prev]||{}; Object.keys(pn).forEach(k=>{ c.notes=c.notes||{}; c.notes[date]=c.notes[date]||{}; if(!c.notes[date][k]){ c.notes[date][k]=pn[k]; n++; } });
-  if(!n) return alert('コピーできる配置がありません（前日が未入力、または入力済み）');
+  if(!n) return alert('コピーできる配置がありません（コピー元が未入力、または入力済み）');
   touch(); render();
 }
 function editWorker(id){
@@ -3156,7 +3161,7 @@ function vPlan(){
   const d=S.date, c=me(), wd=parse(d).getDay(), fixed=(c.status||{})[d]==='fixed', chg=(c.chg||{})[d];
   return `<div class="bar"><button onclick="S.date=addDays(S.date,-1);save();render()">◀</button><div class="t">${d.replace(/-/g,'/')}(${WD[wd]})</div><button onclick="S.date=today();save();render()">今日</button><button onclick="S.date=addDays(S.date,1);save();render()">▶</button></div>
   <div class="bar"><button class="${fixed&&!chg?'pri':'pl'}" style="flex:1" onclick="toggleStatus('${d}')">${fixed?(chg?'確定（確定後に変更あり）→もう一度確定する':'✔ 確定済み（タップで予定に戻す）'):'予定（タップで確定にする）'}</button>
-   <button onclick="copyPrev('${d}')">前日をコピー</button>${isPC()?'<button onclick="openPdf()">📄 DropBox(PDF)</button>':''}</div>
+   <button onclick="copyPrev('${d}')">${prevSrc(d)&&prevSrc(d)!==addDays(d,-1)?md(prevSrc(d))+'をコピー':'前日をコピー'}</button>${isPC()?'<button onclick="openPdf()">📄 DropBox(PDF)</button>':''}</div>
   ${holidaysOn(d).length?`<div class="warn">休工日：${holidaysOn(d).map(h=>esc(h.name)+'（'+(h.site?esc((site(h.site)||{name:'削除済'}).name):'全現場')+'）').join('、')}</div>`:''}
   <div id="pc">${planBody()}</div>`;
 }
