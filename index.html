@@ -3061,7 +3061,7 @@ function stTag(d){
 function dayInfo(date){
   const c=me(), a=c.assign[date]||{}, by={}, un0=[], off=[], lv=[], fr=[], st=[], hun=[];
   c.workers.forEach(w=>{ const un={push:x=>(isHid(c,w)&&!PL.showH?hun:un0).push(x)};
-    const v=onLeave(w,date)?LOA:a[w.id], own=!w.org||w.org===S.role||cutCo(w.org)===cutCo(S.role)||!!w.base, hid=isHid(c,w)&&!PL.showH; /* 未配置に出すのは自社の社員だけ（拠点を付けた人は自社の社員）。隠す拠点の人は、別に数えるだけ */
+    const v=onLeave(w,date)?LOA:a[w.id], own=isOwn(w,S.role), hid=isHid(c,w)&&!PL.showH; /* 未配置に出すのは自社の社員だけ。隠す拠点の人は、別に数えるだけ */
     if(v===OFF||v===LOA) off.push({w,n:1,tag:v===LOA?'休職':''}); else if(v===LEAVE) lv.push({w,n:1}); else if(v===FURI) fr.push({w,n:1}); else if(v===STBY) st.push({w,n:1});
     else { const ps=parts(v).filter(p=>site(p.sid));
       if(ps.length){ ps.forEach(p=>(by[p.sid]=by[p.sid]||[]).push({w,n:p.w,h:p.h,tag:p.tag||'',mv:!!p.mv}));
@@ -3102,14 +3102,13 @@ function planBody(){
   }).join('');
   return `${sites.length?`<div class="row" style="justify-content:flex-end">${ed?`<button class="mini" onclick="PL.re=true;render()">並び替え${ord.length?'（固定中）':''}</button>`:''}<button class="mini" onclick="openAll(true)">全部開く</button><button class="mini" onclick="openAll(false)">全部閉じる</button></div>${cards}`:'<div class="warn">この日に選べる現場がありません。「設定」で現場を登録してください。</div>'}
   ${list('年休',lv,'style="background:#fde7c8;color:#7a4a00"')}${list('振休',fr)}${list('空け',st)}${list('その他休み',off)}
-  ${hun.length?`<div class="co" style="margin:6px 0">隠している拠点（${hiddenBases(c).join('・')}）の未配置 ${hun.length}名は、表示していません　<button class="mini" onclick="PL.showH=true;render()">表示</button></div>`:PL.showH&&hiddenBases(c).length?'<div class="co" style="margin:6px 0">隠している拠点も表示中です　<button class="mini" onclick="PL.showH=false;render()">隠す</button></div>':''}
   ${unByBase(c,un,list)||'<div class="card"><h3><span>未配置の社員</span><span class="cnt">0名</span></h3><div class="co">全員配置済みです</div></div>'}
   ${tentPlan()}`;
 }
 /* 未配置の社員：拠点を付けた人がいれば、拠点ごとのカードに分ける */
 function unByBase(c,un,list){
   const st='style="background:#fdecef;color:var(--ng)"', ttl='未配置の社員（タップで現場を選ぶ）';
-  if(!c.workers.some(w=>w.base)) return list(ttl,un,st);
+  if(!un.some(x=>x.w.base&&x.w.base!=='東京')) return list(ttl,un,st); /* 拠点が空欄の人は東京扱い */
   const bs=baseOpts(c), g=b=>un.filter(x=>(x.w.base||'')===b);
   return [...bs.map(b=>list('未配置（'+b+'）',g(b),st)),list('未配置（拠点なし）',g(''),st)].join('');
 }
@@ -3415,6 +3414,8 @@ function pkGroup(){
 }
 
 /* ---------- 日別 ---------- */
+/* 未配置に出すのは、この会社（2次）の社員だけ：所属会社が空欄か、会社名が同じ人（「株式会社」などの有無や略称の違いは同じとみなす） */
+const isOwn=(w,co)=>!w.org||cutCo(w.org)===cutCo(co)||coName(w.org)===coName(co);
 function dayData(date){
   const by={}, off=[], un=[], lv=[], fr=[], st=[], ake={};
   Object.values(S.companies).forEach(c=>Object.entries(((c.ake||{})[date])||{}).forEach(([k,v])=>{ if(v) ake[k]=true; }));
@@ -3425,8 +3426,8 @@ function dayData(date){
     if(a===OFF||a===LOA) off.push({co,w,n:1,tag:a===LOA?'休職':''}); else if(a===LEAVE) lv.push({co,w,n:1}); else if(a===FURI) fr.push({co,w,n:1}); else if(a===STBY) st.push({co,w,n:1});
     else { const ps=parts(a).filter(p=>site(p.sid));
       if(ps.length){ ps.forEach(p=>(by[p.sid]=by[p.sid]||[]).push({co,w,n:p.w,h:p.h,tag:p.tag||'',mv:!!p.mv}));
-        const tot=ps.reduce((t,p)=>t+p.w,0); if(!w.grp&&tot<1&&!ps.some(p=>p.mv)) un.push({co,w,n:1-tot,tag:ps[0].tag==='午前'?'午後が未配置':'午前が未配置'}); }
-      else if(!w.grp) un.push({co,w,n:1}); }
+        const tot=ps.reduce((t,p)=>t+p.w,0); if(isOwn(w,co)&&!isHid(c,w)&&!w.grp&&tot<1&&!ps.some(p=>p.mv)) un.push({co,w,n:1-tot,tag:ps[0].tag==='午前'?'午後が未配置':'午前が未配置'}); }
+      else if(!w.grp&&isOwn(w,co)&&!isHid(c,w)) un.push({co,w,n:1}); }
   }));
   return {by,off,un,lv,fr,st,ake};
 }
@@ -3942,7 +3943,7 @@ function vSet(){
     <div class="row" style="margin-top:8px"><button class="pri" style="flex:1" onclick="S.dbx.key=$('#dk').value.trim();S.folder=$('#df').value.trim();save();D.login()">Dropboxに接続</button></div>`}</div>
    ${pdfCard()}
 
-   ${!isPrime()&&S.role?`<div class="card"><h3>拠点の表示</h3><div class="co">チェックした拠点の社員は、普段は「未配置」や選択の一覧に出しません。名前で検索するか、「拠点」を選ぶと出ます。要員配置の未配置の欄では、「表示」を押すと出ます。配置済みの人は、そのまま表示されます。</div>${BASES.map(b=>`<label class="akl"><input type="checkbox" ${hiddenBases(me()).includes(b)?'checked':''} onchange="setHideBase('${b}',this.checked)">${b}の社員を普段は隠す</label>`).join('')}</div>`:''}
+   ${!isPrime()&&S.role?`<div class="card"><h3>拠点の表示</h3><div class="co">チェックした拠点の社員は、普段は「未配置」や選択の一覧に出しません。名前で検索するか、「拠点」を選ぶと出ます。配置済みの人は、そのまま表示されます。</div>${BASES.map(b=>`<label class="akl"><input type="checkbox" ${hiddenBases(me()).includes(b)?'checked':''} onchange="setHideBase('${b}',this.checked)">${b}の社員を普段は隠す</label>`).join('')}</div>`:''}
    <div class="card"><h3>データ</h3><div class="row"><button onclick="exportJ()">書き出し</button><button onclick="$('#imp').click()">読み込み</button></div>
    <input type="file" id="imp" accept=".json" style="display:none" onchange="importJ(this.files[0])"></div>`;
 }
