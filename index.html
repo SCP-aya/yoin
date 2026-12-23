@@ -250,6 +250,15 @@ button.shd{flex-wrap:wrap;row-gap:0}.shd>.nmx{flex:1;min-width:0}.shd>.cnt{order
 }
 @media print{header,nav,.noprint{display:none!important}}
 @media (min-width:900px){.sheet{border-radius:18px;align-self:center}.modal{align-items:center}}
+/* 作業員別の表：拠点は名前の横、列は狭く（名前の列は中身の幅、日の列は固定幅で折り返す） */
+#gw table{min-width:0}
+#gw th,#gw td{padding:2px}
+#gw thead th{min-width:0;width:60px;font-size:11px}
+#gw th.nm,#gw td.nm{min-width:0;max-width:none;width:auto;white-space:nowrap;padding:1px 5px;font-size:13px}
+#gw thead th.nm{width:auto}
+#gw .nm .tr{display:inline;margin-left:4px;font-size:10px}
+#gw .cell{width:58px;min-height:30px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:12px;padding:2px}
+#gw .cp{font-size:10px;padding:0 2px;min-height:26px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -3328,20 +3337,33 @@ const kindSort=(a,b)=>(a.kind==='work')-(b.kind==='work')||(phaseOf(a)==='pre')-
 const phaseSel=(s,on,cls)=>`<select class="${cls||''}" aria-label="現場の状態" ${on?'':'disabled'} onchange="setPhase('${s.id}',this.value)">${[['now','施工中'],['pre','施工前'],['end','施工完了']].map(([v,l])=>`<option value="${v}" ${phaseOf(s)===v?'selected':''}>${l}</option>`).join('')}</select>`;
 function setPhase(id,v){ const s=site(id); if(!s) return; if(v==='end'){ doneSite(id); render(); return; } delete s.doneAt; s.phase=v; save(); schedulePush(); render(); }
 const secHd=(l,i)=>l[i].kind==='work'&&(i===0||l[i-1].kind!=='work')?'<div class="sec">その他作業</div>':'';
-/* 現場の並び替え：▲▼で動かすと、その順に固定される（会社ごとに保存）。「自動の並びに戻す」で、空け・配置ありの自動の並びに戻る */
+/* 現場の並び替え：左の「≡」をつかんで上下に動かすと、その順に固定される（会社ごとに保存）。「自動の並びに戻す」で、空け・配置ありの自動の並びに戻る */
 function reorderHtml(sites,fixed){
-  return `<div class="row" style="justify-content:space-between;align-items:center"><b>並び替え　▲▼で動かします</b><button class="pri" onclick="PL.re=false;render()">完了</button></div>
+  return `<div class="row" style="justify-content:space-between;align-items:center"><b>並び替え　≡をつかんで動かします</b><button class="pri" onclick="PL.re=false;render()">完了</button></div>
   <div class="co" style="margin:2px 0 6px">${fixed?'いまは、決めた順に固定されています。':'動かすと、その順に固定されます（配置の有無で並びが変わらなくなります）。'}「その他作業」は、いつも最後です。</div>
-  ${sites.map((s,i)=>{ const up=i>0&&(sites[i-1].kind==='work')===(s.kind==='work'), dn=i<sites.length-1&&(sites[i+1].kind==='work')===(s.kind==='work'); return `${secHd(sites,i)}<div class="card" data-ro="${s.id}" style="border-left:6px solid ${siteColor(s.id)};display:flex;align-items:center;gap:8px;padding:6px 8px"><span style="flex:1;min-width:0;font-weight:700">${esc(s.name)}</span><button style="min-width:44px" ${up?'':'disabled'} aria-label="上へ" onclick="moveSite('${s.id}',-1)">▲</button><button style="min-width:44px" ${dn?'':'disabled'} aria-label="下へ" onclick="moveSite('${s.id}',1)">▼</button></div>`; }).join('')}
+  ${sites.map((s,i)=>`${secHd(sites,i)}<div class="card" data-ro="${s.id}" data-g="${s.kind==='work'?1:0}" style="border-left:6px solid ${siteColor(s.id)};display:flex;align-items:center;gap:6px;padding:2px 8px 2px 0;user-select:none;-webkit-user-select:none"><span class="grip" role="button" aria-label="つかんで並び替え" onpointerdown="dragStart(event,this)" style="touch-action:none;cursor:grab;font-size:22px;line-height:1;padding:11px 16px;color:var(--sub);-webkit-touch-callout:none">≡</span><span style="flex:1;min-width:0;font-weight:700">${esc(s.name)}</span></div>`).join('')}
   ${fixed?'<div class="row"><button class="ng" onclick="resetOrder()">自動の並びに戻す</button></div>':''}`;
 }
-function moveSite(sid,dir){
-  const c=me(), shown=[...document.querySelectorAll('#pc [data-ro]')].map(e=>e.dataset.ro), i=shown.indexOf(sid), j=i+dir;
-  if(i<0||j<0||j>=shown.length) return;
-  const ord=(c.siteOrder||[]).filter(id=>site(id));
+function dragStart(ev,grip){
+  if(ev.button>0) return; ev.preventDefault();
+  const card=grip.closest('[data-ro]'), all=()=>[...document.querySelectorAll('#pc [data-ro]')], before=all().map(e=>e.dataset.ro).join();
+  let y=ev.clientY;
+  card.style.boxShadow='0 6px 18px rgba(0,0,0,.3)'; card.style.opacity='.85';
+  /* つかんでいる札は動かさず、となりの札を反対側へ送る（指が外れないようにするため） */
+  const place=()=>{ for(;;){ const l=all().filter(e=>e.dataset.g===card.dataset.g), k=l.indexOf(card), p=l[k-1], n=l[k+1], mid=e=>{const r=e.getBoundingClientRect();return r.top+r.height/2};
+    if(p&&y<mid(p)) card.after(p); else if(n&&y>mid(n)) card.before(n); else break; } };
+  const timer=setInterval(()=>{ const d=y<90?-10:y>innerHeight-70?10:0; if(d){ window.scrollBy(0,d); place(); } },30);
+  const move=e=>{ if(e.pointerId!==ev.pointerId) return; y=e.clientY; place(); };
+  const end=e=>{ if(e.pointerId!==ev.pointerId) return; clearInterval(timer);
+    removeEventListener('pointermove',move); removeEventListener('pointerup',end); removeEventListener('pointercancel',end);
+    const shown=all().map(x=>x.dataset.ro); if(shown.join()!==before&&card.isConnected) saveOrder(shown); else render(); };
+  addEventListener('pointermove',move); addEventListener('pointerup',end); addEventListener('pointercancel',end);
+}
+/* 画面に出ている現場の順を保存する（出ていない現場の位置はそのまま） */
+function saveOrder(shown){
+  const c=me(), ord=(c.siteOrder||[]).filter(id=>site(id));
   shown.forEach(id=>{ if(!ord.includes(id)) ord.push(id); });
-  const a=ord.indexOf(shown[i]), b=ord.indexOf(shown[j]); [ord[a],ord[b]]=[ord[b],ord[a]];
-  c.siteOrder=ord; touch(); const y=window.scrollY; render(); window.scrollTo(0,y);
+  let k=0; c.siteOrder=ord.map(id=>shown.includes(id)?shown[k++]:id); touch(); const y=window.scrollY; render(); window.scrollTo(0,y);
 }
 function resetOrder(){ const c=me(); delete c.siteOrder; touch(); render(); }
 function setNote(sid,d,v){
