@@ -265,6 +265,12 @@ button.shd{flex-wrap:wrap;row-gap:0}.shd>.nmx{flex:1;min-width:0}.shd>.cnt{order
 #gw th.sun,#gw td.sun{border-right:2px solid #9aa5b1}
 #fb,#fo{flex:1 1 0!important;width:auto;min-width:0!important}
 @media (min-width:700px){#gw table{min-width:100%;width:100%}#gw th.nm,#gw td.nm{width:1%}#gw td .cell,#gw td.sun .cell{max-width:none;font-size:12px}}
+.toprow{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;margin-bottom:6px}
+.unbar{flex:1 1 220px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0}
+.unbar b{color:var(--ng);font-size:13px;margin-right:2px}
+.uc{min-height:30px;padding:0 8px;font-size:13px;border-radius:8px;border:1px solid #f3b7c2;background:#fdecef;color:var(--txt)}
+.uc small{color:var(--sub);font-size:10px}
+.topbtn{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 </style>
 </head>
 <body>
@@ -3096,8 +3102,9 @@ function stTag(d){
 }
 function dayInfo(date){
   const c=me(), a=c.assign[date]||{}, by={}, un0=[], off=[], lv=[], fr=[], st=[], hun=[];
+  const mine=ownTest(c,S.role);
   c.workers.forEach(w=>{ const un={push:x=>(isHid(c,w)&&!PL.showH?hun:un0).push(x)};
-    const v=onLeave(w,date)?LOA:a[w.id], own=isOwn(w,S.role), hid=isHid(c,w)&&!PL.showH; /* 未配置に出すのは自社の社員だけ。隠す拠点の人は、別に数えるだけ */
+    const v=onLeave(w,date)?LOA:a[w.id], own=mine(w), hid=isHid(c,w)&&!PL.showH; /* 未配置に出すのは自社の社員だけ。隠す拠点の人は、別に数えるだけ */
     if(v===OFF||v===LOA) off.push({w,n:1,tag:v===LOA?'休職':''}); else if(v===LEAVE) lv.push({w,n:1}); else if(v===FURI) fr.push({w,n:1}); else if(v===STBY) st.push({w,n:1});
     else { const ps=parts(v).filter(p=>site(p.sid));
       if(ps.length){ ps.forEach(p=>(by[p.sid]=by[p.sid]||[]).push({w,n:p.w,h:p.h,tag:p.tag||'',mv:!!p.mv}));
@@ -3138,17 +3145,14 @@ function planBody(){
     ${ak&&!l.length?'':`<div class="chips">${l.map(x=>chip(x,s.id)).join('')||'<span class="co">まだ配置がありません</span>'}</div>`}
     <div class="cact">${ed?`<button class="pri cadd" onclick="openPicker('${s.id}')">＋ 作業員を追加</button><button onclick="placeFixed('${s.id}')">${fx?`固定を配置（${fx}）`:'固定を配置'}</button><button onclick="editFixed('${s.id}')">${fx?'固定編集':'固定設定'}</button><button onclick="openAkeSched('${s.id}')">空け日を入力</button>`:''}${stepRow(s.id)}</div></div>`;
   }).join('');
-  return `${sites.length?`<div class="row" style="justify-content:flex-end">${ed?`<button class="mini" onclick="PL.re=true;render()">並び替え${ord.length?'（固定中）':''}</button>`:''}<button class="mini" onclick="openAll(true)">全部開く</button><button class="mini" onclick="openAll(false)">全部閉じる</button></div>${cards}`:'<div class="warn">この日に選べる現場がありません。「設定」で現場を登録してください。</div>'}
+  return `<div class="toprow">${unBar(c,un)}${sites.length?`<div class="topbtn">${ed?`<button class="mini" onclick="PL.re=true;render()">並び替え${ord.length?'（固定中）':''}</button>`:''}<button class="mini" onclick="openAll(true)">全部開く</button><button class="mini" onclick="openAll(false)">全部閉じる</button></div>`:''}</div>${sites.length?cards:'<div class="warn">この日に選べる現場がありません。「設定」で現場を登録してください。</div>'}
   ${list('年休',lv,'style="background:#fde7c8;color:#7a4a00"')}${list('振休',fr)}${list('空け',st)}${list('その他休み',off)}
-  ${unByBase(c,un,list)||'<div class="card"><h3><span>未配置の社員</span><span class="cnt">0名</span></h3><div class="co">全員配置済みです</div></div>'}
   ${tentPlan()}`;
 }
-/* 未配置の社員：拠点を付けた人がいれば、拠点ごとのカードに分ける */
-function unByBase(c,un,list){
-  const st='style="background:#fdecef;color:var(--ng)"', ttl='未配置の社員（タップで現場を選ぶ）';
-  if(!un.some(x=>x.w.base&&x.w.base!=='東京')) return list(ttl,un,st); /* 拠点が空欄の人は東京扱い */
-  const bs=baseOpts(c), g=b=>un.filter(x=>(x.w.base||'')===b);
-  return [...bs.map(b=>list('未配置（'+b+'）',g(b),st)),list('未配置（拠点なし）',g(''),st)].join('');
+/* 未配置の社員：並び替えの左横に、名前を並べる（タップで現場を選ぶ） */
+function unBar(c,un){
+  const chips=un.map(x=>`<button class="uc" onclick="pick('${x.w.id}','${S.date}')">${esc(x.w.name)}${x.w.base&&x.w.base!=='東京'?`<small> ${esc(x.w.base)}</small>`:''}${x.tag?`<small> ${x.tag}</small>`:''}</button>`).join('');
+  return `<div class="unbar"><b>未配置 ${cnt(un)}名</b>${chips||`<span class="co">全員配置済み（対象：所属が空欄か「${esc(S.role)}」の人）</span>`}</div>`;
 }
 /* 予定の現場：表示中の日より後に始まる現場（開始日が近い順）と、日付が未定の現場 */
 function tentPlan(){
@@ -3466,20 +3470,23 @@ function pkGroup(){
 
 /* ---------- 日別 ---------- */
 /* 未配置に出すのは、この会社（2次）の社員だけ：所属会社が空欄か、会社名が同じ人（「株式会社」などの有無や略称の違いは同じとみなす） */
-const isOwn=(w,co)=>!w.org||cutCo(w.org)===cutCo(co)||coName(w.org)===coName(co);
+const normCo=s=>cutCo(String(s||'').normalize('NFKC')).replace(/[\s・･.]/g,'');
+const isOwn=(w,co)=>{ if(!w.org) return true; const a=normCo(w.org), b=normCo(co); return a===b||coName(w.org)===coName(co)||(a.length>=3&&b.length>=3&&(a.includes(b)||b.includes(a))); };
+/* 端末の会社名がどの所属にも当たらないときは、拠点が東京の人を自社の社員とみなす */
+const ownTest=(c,co)=>{ const hit=c.workers.some(w=>!w.grp&&w.org&&isOwn(w,co)); return w=>isOwn(w,co)||(!hit&&w.base==='東京'); };
 function dayData(date){
   const by={}, off=[], un=[], lv=[], fr=[], st=[], ake={};
   Object.values(S.companies).forEach(c=>Object.entries(((c.ake||{})[date])||{}).forEach(([k,v])=>{ if(v) ake[k]=true; }));
   S.sites.forEach(s=>{ if(siteActive(s,date)&&akeAny(s.id,date)) ake[s.id]=true; });
   S.sites.forEach(s=>{ if(holidayFor(s.id,date)) ake[s.id]=true; });
-  Object.entries(S.companies).forEach(([co,c])=>c.workers.forEach(w=>{
+  Object.entries(S.companies).forEach(([co,c])=>{ const mine=ownTest(c,co); c.workers.forEach(w=>{
     const a=aW(c,date,w);
     if(a===OFF||a===LOA) off.push({co,w,n:1,tag:a===LOA?'休職':''}); else if(a===LEAVE) lv.push({co,w,n:1}); else if(a===FURI) fr.push({co,w,n:1}); else if(a===STBY) st.push({co,w,n:1});
     else { const ps=parts(a).filter(p=>site(p.sid));
       if(ps.length){ ps.forEach(p=>(by[p.sid]=by[p.sid]||[]).push({co,w,n:p.w,h:p.h,tag:p.tag||'',mv:!!p.mv}));
-        const tot=ps.reduce((t,p)=>t+p.w,0); if(isOwn(w,co)&&!isHid(c,w)&&!w.grp&&tot<1&&!ps.some(p=>p.mv)) un.push({co,w,n:1-tot,tag:ps[0].tag==='午前'?'午後が未配置':'午前が未配置'}); }
-      else if(!w.grp&&isOwn(w,co)&&!isHid(c,w)) un.push({co,w,n:1}); }
-  }));
+        const tot=ps.reduce((t,p)=>t+p.w,0); if(mine(w)&&!isHid(c,w)&&!w.grp&&tot<1&&!ps.some(p=>p.mv)) un.push({co,w,n:1-tot,tag:ps[0].tag==='午前'?'午後が未配置':'午前が未配置'}); }
+      else if(!w.grp&&mine(w)&&!isHid(c,w)) un.push({co,w,n:1}); }
+  }); });
   return {by,off,un,lv,fr,st,ake};
 }
 function group(items,sid){
