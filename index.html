@@ -271,6 +271,15 @@ button.shd{flex-wrap:wrap;row-gap:0}.shd>.nmx{flex:1;min-width:0}.shd>.cnt{order
 .uc{min-height:30px;padding:0 8px;font-size:13px;border-radius:8px;border:1px solid #f3b7c2;background:#fdecef;color:var(--txt)}
 .uc small{color:var(--sub);font-size:10px}
 .topbtn{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.qa .qap{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.qa .qai{display:inline-flex;align-items:center;gap:4px;margin:0;min-height:32px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--txt);background:#fff}
+.qa .qai input{width:18px;height:18px;min-height:0;flex:none;padding:0}
+.qa .qai small{color:var(--sub);font-size:10px}
+.qa .qai.done{color:var(--sub)}
+.qa .qac{display:flex;align-items:center;gap:4px;margin-top:4px}
+.qa .qac .qai{flex:1;min-width:0}
+.qa .qac .stp{min-height:32px;min-width:34px;padding:0}
+.qa .qac .qan{width:44px;min-height:32px;text-align:center;padding:0;flex:none}
 </style>
 </head>
 <body>
@@ -3140,7 +3149,8 @@ function planBody(){
     /* 開いたカードは、ペンだけが編集。余白を押すと閉じる */
     const top=`<div class="card site${rs(s)?' rest':''}" data-sid="${s.id}" onclick="cardTap(event,'${s.id}')" style="border-left:6px solid ${siteColor(s.id)};${ak?'background:#f1f3f5':''}"><div class="chd"><button class="shd" onclick="tglSite('${s.id}')" aria-expanded="true"><span class="nmx">▾ ${esc(s.name)}</span></button>`;
     return `${restHd(i)}${top}${s.memo?`<div class="co sinfo-v">${esc(s.memo)}</div>`:''}${ed?`<button class="pen" onclick="openQuick('site','${s.id}')" aria-label="現場情報を編集" title="現場情報を編集">✎</button>`:''}<span class="gap"></span>${hopeBadge(hp,n)}</div>
-    <div class="cr1"><label class="akl"><input type="checkbox" ${ak?'checked':''} ${holidayFor(s.id,d)||!ed?'disabled':''} onchange="setAke('${s.id}','${d}',this.checked)">${esc(akeText(s,d))}</label><input class="hpn" autocomplete="off" inputmode="text" aria-label="${md(d)}の予定(希望)人数" placeholder="予定人数" title="予定(希望)人数。例：8 または 8〜10" value="${esc(hp.num?hopeText({...hp,x:''}):'')}" ${ed?'':'disabled'} oninput="setHopeBad(this)" onchange="setPlan(this,'${s.id}','${d}')"><input type="text" id="nt_${s.id}" style="${ak&&l.length&&!nt.trim()?'border-color:var(--ng)':''}" placeholder="${ak?'📝 備考（空けの日に配置する場合は必須）':'📝 備考（例：型枠作成、搬入あり）'}" value="${esc(nt)}" ${ed?'':'disabled'} oninput="setNote('${s.id}','${d}',this.value)" onchange="noteDone('${s.id}','${d}')"></div>
+    <div class="cr1"><label class="akl"><input type="checkbox" ${ak?'checked':''} ${holidayFor(s.id,d)||!ed?'disabled':''} onchange="setAke('${s.id}','${d}',this.checked)">${esc(akeText(s,d))}</label><input class="hpn" autocomplete="off" inputmode="text" aria-label="${md(d)}の予定(希望)人数" placeholder="予定人数" title="予定(希望)人数。例：8 または 8〜10" value="${esc(hp.num?hopeText({...hp,x:''}):'')}" ${ed?'':'disabled'} oninput="setHopeBad(this)" onchange="setPlan(this,'${s.id}','${d}')"><input type="text" id="nt_${s.id}" style="${ak&&l.length&&!nt.trim()?'border-color:var(--ng)':''}" placeholder="${ak?'📝 備考（空けの日に配置する場合は必須）／名前・会社名で追加':'📝 備考／名前・会社名で追加（複数可）'}" value="${esc(qaOn(s.id,d)?QA.text:nt)}" ${ed?'':'disabled'} autocomplete="off" oninput="qaInput('${s.id}','${d}',this.value)" onchange="noteDone('${s.id}','${d}')"></div>
+    ${ed?`<div class="qa" id="qa_${s.id}" onclick="event.stopPropagation()">${qaOn(s.id,d)?qaHtml():''}</div>`:''}
     ${ak&&l.length&&!nt.trim()?'<div class="warn" style="margin:4px 0 0">空けの日に配置しているため、備考の記入が必要です。</div>':''}
     ${ak&&!l.length?'':`<div class="chips">${l.map(x=>chip(x,s.id)).join('')||'<span class="co">まだ配置がありません</span>'}</div>`}
     <div class="cact">${ed?`<button class="pri cadd" onclick="openPicker('${s.id}')">＋ 作業員を追加</button><button onclick="placeFixed('${s.id}')">${fx?`固定を配置（${fx}）`:'固定を配置'}</button><button onclick="editFixed('${s.id}')">${fx?'固定編集':'固定設定'}</button><button onclick="openAkeSched('${s.id}')">空け日を入力</button>`:''}${stepRow(s.id)}</div></div>`;
@@ -3399,12 +3409,61 @@ function saveOrder(shown){
   let k=0; c.siteOrder=ord.map(id=>shown.includes(id)?shown[k++]:id); touch(); const y=window.scrollY; render(); window.scrollTo(0,y);
 }
 function resetOrder(){ const c=me(); delete c.siteOrder; touch(); render(); }
+/* 現場カードの備考欄から配置：打った名前・会社名に当たる候補を下に出し、チェックして「決定」で配置する（全日）。
+   候補に当たった語は検索の言葉とみなし、備考には残さない */
+let QA=null;
+const qaOn=(sid,d)=>!!QA&&QA.sid===sid&&QA.d===d;
+const qaNorm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\s/g,'');
+const qaWords=t=>String(t||'').split(/[\s,、，　]+/).filter(Boolean);
+function qaHit(word){
+  const c=me(), t=qaNorm(word);
+  return { ws:c.workers.filter(w=>!w.grp&&!onLeave(w,QA.d)&&[w.name,w.full].some(x=>qaNorm(x).includes(t))),
+    cos:pgOrgs().filter(o=>!isOwn({org:o},S.role)&&[o,coName(o)].some(x=>qaNorm(x).includes(t))) };
+}
+function qaFind(){
+  const ws=new Map(), cos=new Set(), rest=[];
+  qaWords(QA.text).forEach(word=>{ const h=qaHit(word); if(!h.ws.length&&!h.cos.length) rest.push(word); h.ws.forEach(w=>ws.set(w.id,w)); h.cos.forEach(o=>cos.add(o)); });
+  QA.sel.forEach(id=>{ const w=me().workers.find(x=>x.id===id); if(w) ws.set(id,w); }); QA.co.forEach((n,o)=>cos.add(o));
+  return {ws:[...ws.values()],cos:[...cos],rest:rest.join(' ')};
+}
+const qaHere=(o)=>{ const a=me().assign[QA.d]||{}; return me().workers.filter(w=>w.grp&&w.org===o&&a[w.id]&&!isRest(a[w.id])&&inSite(a[w.id],QA.sid)).reduce((t,w)=>t+(a[w.id].n||1),0); };
+function qaHtml(){
+  const c=me(), a=c.assign[QA.d]||{}, {ws,cos}=qaFind(); QA.list=cos;
+  const people=ws.map(w=>{ const v=a[w.id], here=v===QA.sid; const other=!v||here?'':isRest(v)?REST[v]:((site(aSite(v))||{}).name||'');
+    return here?`<span class="qai done">✔ ${esc(w.name)}<small>配置済</small></span>`:`<label class="qai"><input type="checkbox" ${QA.sel.has(w.id)?'checked':''} onchange="qaTog('${w.id}',this.checked)">${esc(w.name)}${other?`<small>${esc(other)}</small>`:''}</label>`; }).join('');
+  const comps=cos.map((o,i)=>{ const on=QA.co.has(o), cur=qaHere(o), n=on?QA.co.get(o):(cur||1);
+    return `<div class="qac"><label class="qai"><input type="checkbox" ${on?'checked':''} onchange="qaCo(${i},this.checked)">${esc(coName(o))}${cur?`<small>配置中${cur}名</small>`:''}</label><button type="button" class="stp" aria-label="人数を減らす" onclick="qaStep(${i},-1)">－</button><input class="qan" inputmode="numeric" aria-label="人数" value="${n}" onchange="qaNum(${i},this.value)"><button type="button" class="stp" aria-label="人数を増やす" onclick="qaStep(${i},1)">＋</button><span>名</span></div>`; }).join('');
+  const total=QA.sel.size+[...QA.co.values()].reduce((t,n)=>t+n,0);
+  if(!people&&!comps) return '';
+  return `<div class="qap">${people}</div>${comps}<div class="row" style="margin:4px 0 0"><button class="pri" style="flex:1" ${total?'':'disabled'} onclick="qaCommit()">決定${total?`（${total}名）`:''}</button><button onclick="qaClose()">閉じる</button></div>`;
+}
+const qaDraw=()=>{ const e=document.getElementById('qa_'+QA.sid); if(e) e.innerHTML=qaHtml(); };
+function qaInput(sid,d,v){
+  if(!qaOn(sid,d)) QA={sid,d,text:'',sel:new Set(),co:new Map(),list:[]};
+  QA.text=v; const f=qaFind(); setNote(sid,d,f.rest); qaDraw();
+  if(!f.ws.length&&!f.cos.length) QA=null;
+}
+function qaTog(id,on){ on?QA.sel.add(id):QA.sel.delete(id); qaDraw(); }
+function qaCo(i,on){ const o=QA.list[i]; on?QA.co.set(o,qaHere(o)||1):QA.co.delete(o); qaDraw(); }
+function qaNum(i,v){ QA.co.set(QA.list[i],Math.max(1,parseInt(zen(v))||1)); qaDraw(); }
+function qaStep(i,k){ const o=QA.list[i]; QA.co.set(o,Math.max(1,(QA.co.get(o)||qaHere(o)||0)+k)); qaDraw(); }
+function qaClose(){ QA=null; $('#pc').innerHTML=planBody(); }
+function qaCommit(){
+  const {sid,d,sel,co}=QA; setNote(sid,d,qaFind().rest); if(!akeOk(sid,d)) return;
+  const c=me(); c.assign[d]=c.assign[d]||{}; const a=c.assign[d];
+  sel.forEach(id=>a[id]=sid);
+  co.forEach((n,o)=>{ c.workers.filter(w=>w.grp&&w.org===o&&a[w.id]&&!isRest(a[w.id])&&aSite(a[w.id])===sid).forEach(w=>delete a[w.id]);
+    let g=c.workers.find(w=>w.grp&&w.org===o&&!a[w.id]); if(!g){ g={id:uid(),name:o,org:o,grp:true}; c.workers.push(g); }
+    a[g.id]=grpVal('f',sid,n); });
+  QA=null; markChange(d); touch(); render();
+}
 function setNote(sid,d,v){
   const c=me(); c.notes=c.notes||{}; c.notes[d]=c.notes[d]||{};
   v=v.trim(); if(v) c.notes[d][sid]=v; else delete c.notes[d][sid];
   markChange(d); touch();
 }
 function noteDone(sid,d){
+  if(qaOn(sid,d)) return; /* 候補を出している間は描き直さない */
   const c=me(), has=Object.values(c.assign[d]||{}).some(v=>inSite(v,sid));
   if(isAke(sid,d)&&has&&!((((c.notes||{})[d]||{})[sid])||'').trim()) alert('空けの日に配置があるため、備考の記入が必要です。');
   const e=$('#pc'); if(e) e.innerHTML=planBody();
